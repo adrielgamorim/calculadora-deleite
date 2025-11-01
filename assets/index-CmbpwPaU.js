@@ -267,7 +267,7 @@ Please change the parent <Route path="${$}"> to <Route path="${$==="/"?"*":`${$}
   ${t=>t.theme.mediaQueries.maxMobile} {
     min-height: 44px;
   }
-`;pt.defaultProps={variant:"primary",size:"medium",type:"button"};const XO="1.0.0",WO={version:XO},ZO=ne.footer`
+`;pt.defaultProps={variant:"primary",size:"medium",type:"button"};const XO="1.0.1",WO={version:XO},ZO=ne.footer`
   font-size: ${t=>t.theme.typography.fontSize.xs};
   text-align: center;
   padding: ${t=>t.theme.spacing.md};
@@ -4478,17 +4478,25 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
     table-layout: auto;
 
     th {
-      padding: ${t=>t.theme.spacing.sm} ${t=>t.theme.spacing.md};
+      border-right: 1px solid ${t=>t.theme.colors.divider};
+
+      &:last-child {
+        border-right: none;
+      }
+    }
+
+    td {
+      padding: ${t=>t.theme.spacing.xs} ${t=>t.theme.spacing.sm};
       color: ${t=>t.theme.colors.textPrimary};
       font-size: ${t=>t.theme.typography.fontSize.sm};
-      font-weight: ${t=>t.theme.typography.fontWeight.medium};
-      white-space: nowrap;
-      word-wrap: break-word;
-      height: auto;
-      cursor: pointer;
+      white-space: normal;
+      overflow-wrap: break-word;
+      word-break: break-word;
+      text-overflow: ellipsis;
+      border-right: 1px solid ${t=>t.theme.colors.divider};
 
-      &:hover {
-        background: ${t=>t.theme.colors.hover};
+      &:last-child {
+        border-right: none;
       }
     }
   }
@@ -4580,14 +4588,18 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
   position: sticky;
   top: 0;
   z-index: 2;
+  height: auto;
   padding: ${t=>t.theme.spacing.sm} ${t=>t.theme.spacing.md};
-  font-weight: ${t=>t.theme.typography.fontWeight.medium};
   color: ${t=>t.theme.colors.textPrimary};
+  font-size: ${t=>t.theme.typography.fontSize.sm};
+  font-weight: ${t=>t.theme.typography.fontWeight.medium};
+  text-align: center;
+  white-space: nowrap;
+  word-wrap: break-word;
   background-color: ${t=>t.theme.colors.surfaceVariant};
   border-bottom: 1px solid ${t=>t.theme.colors.border};
   transition: background-color ${t=>t.theme.animations.transitions.default};
   user-select: none;
-  white-space: nowrap;
   ${t=>t.$width&&`width: ${t.$width};`}
 
   /* Sortable styles */
