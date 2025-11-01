@@ -28,17 +28,25 @@ export const TableContainer = styled.div<TableContainerProps>`
     table-layout: auto;
 
     th {
-      padding: ${props => props.theme.spacing.sm} ${props => props.theme.spacing.md};
+      border-right: 1px solid ${props => props.theme.colors.divider};
+
+      &:last-child {
+        border-right: none;
+      }
+    }
+
+    td {
+      padding: ${props => props.theme.spacing.xs} ${props => props.theme.spacing.sm};
       color: ${props => props.theme.colors.textPrimary};
       font-size: ${props => props.theme.typography.fontSize.sm};
-      font-weight: ${props => props.theme.typography.fontWeight.medium};
-      white-space: nowrap;
-      word-wrap: break-word;
-      height: auto;
-      cursor: pointer;
+      white-space: normal;
+      overflow-wrap: break-word;
+      word-break: break-word;
+      text-overflow: ellipsis;
+      border-right: 1px solid ${props => props.theme.colors.divider};
 
-      &:hover {
-        background: ${props => props.theme.colors.hover};
+      &:last-child {
+        border-right: none;
       }
     }
   }

@@ -9,14 +9,18 @@ export const StyledTableHeader = styled.th<StyledTableHeaderProps>`
   position: sticky;
   top: 0;
   z-index: 2;
+  height: auto;
   padding: ${props => props.theme.spacing.sm} ${props => props.theme.spacing.md};
-  font-weight: ${props => props.theme.typography.fontWeight.medium};
   color: ${props => props.theme.colors.textPrimary};
+  font-size: ${props => props.theme.typography.fontSize.sm};
+  font-weight: ${props => props.theme.typography.fontWeight.medium};
+  text-align: center;
+  white-space: nowrap;
+  word-wrap: break-word;
   background-color: ${props => props.theme.colors.surfaceVariant};
   border-bottom: 1px solid ${props => props.theme.colors.border};
   transition: background-color ${props => props.theme.animations.transitions.default};
   user-select: none;
-  white-space: nowrap;
   ${props => props.$width && `width: ${props.$width};`}
 
   /* Sortable styles */
