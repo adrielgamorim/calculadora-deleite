@@ -14,6 +14,7 @@ Aplicação web para calcular custos e preços de bolos a partir de ingredientes
   - **Lucro em R$** (balcão e iFood)
   - Colunas configuráveis e **exportação em CSV**
   - **Simulador**: "e se o preço deste ingrediente mudar?"
+- **Vendas / encomendas**: pedidos com vários itens (bolo ou conjunto com o preço da calculadora, ou item livre), cliente com autocompletar e opção de salvar, entrega/retirada, pagamento, próximas entregas, filtros e totais do período, lucro por pedido e atalho para conversar no **WhatsApp**
 - **Cardápio**: lista de preços por tamanho, pronta para imprimir ou salvar em PDF
 - **Visão geral**: métricas, bolos de maior custo, ingredientes e conjuntos mais usados, distribuição por tamanho
 - **Migração de dados**: converte dados antigos para o formato atual, com backup obrigatório (Configurações → Manutenção de dados)
@@ -64,7 +65,7 @@ src/
 ├── helpers/        # Firebase e utilitários
 ├── hooks/          # Hooks (useCatalog, ordenação, paginação, modais...)
 ├── models/         # Interfaces TypeScript
-├── pages/          # Páginas (Dashboard, Ingredientes, Conjuntos, Bolos, Tamanhos, Cardápio)
+├── pages/          # Páginas (Dashboard, Ingredientes, Conjuntos, Bolos, Tamanhos, Cardápio, Vendas)
 ├── requests/       # CRUD genérico do Firestore
 └── styles/         # Tema, tokens e estilos globais
 ```
