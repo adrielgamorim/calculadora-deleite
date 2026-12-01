@@ -1,16 +1,18 @@
 import type { Bundle } from "@models/Bundle";
 import type { MultiValue } from 'react-select';
-import type { Ingredient } from "@models/Ingredient";
 import { Common } from "@data/Common";
 import { helpers } from "@helpers/helpers";
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import { Endpoints } from "@data/Endpoints";
 import { Button } from "@components/atoms/Button";
 import { RiMenuUnfold3Line } from "react-icons/ri";
 import { BundleForm } from "@components/BundleForm";
 import { useColumnSort } from "@hooks/useColumnSort";
 import { usePagination } from "@hooks/usePagination";
-import { getDocuments, addDocument, deleteDocument, updateDocument } from "@requests/requests";
+import { queryKeys, useCatalog, useEntityMutations } from "@hooks/useCatalog";
+import { getBundleIssues, hasDuplicateName, isBundleUsedInCakes } from "@domain/catalog";
+import { Badge } from "@components/atoms/Badge";
+import { Loading } from "@components/Loading";
 import { SearchBar } from "@components/SearchBar";
 import { useSearch } from "@hooks/useSearch";
 import { ConfirmDialog } from "@components/ConfirmDialog";
@@ -23,9 +25,10 @@ import * as Table from "@components/table";
 import * as Page from "@components/PageLayout.styled";
 
 export function Bundles() {
-  const [bundles, setBundles] = useState<Bundle[]>([]);
-  const [ingredients, setIngredients] = useState<Ingredient[]>([]);
+  const { bundles, ingredients, cakes, ingredientsById, isLoading, error } = useCatalog();
+  const { save, remove, isBusy } = useEntityMutations<Bundle>(Endpoints.bundles, queryKeys.bundles);
   const [selectedIngredientIds, setSelectedIngredientIds] = useState<string[]>([]);
+  const [recipeQuantities, setRecipeQuantities] = useState<Map<string, number>>(new Map());
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editingItem, setEditingItem] = useState<Bundle | null>(null);
   const { searchTerm, setSearchTerm, filteredData } = useSearch(bundles, ['name']);
@@ -45,33 +48,24 @@ export function Bundles() {
   const formModal = useModal();
   const toast = useToastContext();
 
-  useEffect(() => {
-    Promise.all([
-      getDocuments<Bundle>(Endpoints.bundles),
-      getDocuments<Ingredient>(Endpoints.ingredients)
-    ]).then(([bundlesData, ingredientsData]) => {
-      setBundles(bundlesData);
-      setIngredients(ingredientsData);
-    });
-  }, []);
-
-  useEffect(() => {
-    (async () => {
-      setBundles(await helpers.pullBundlesWithIngredients(bundles));
-    })();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ingredients]);
+  const issuesByBundle = useMemo(
+    () => new Map(bundles.map(bundle => [bundle.id, getBundleIssues(bundle, ingredientsById)])),
+    [bundles, ingredientsById]
+  );
 
   function openAddModal() {
     setEditingItem(null);
     setSelectedIngredientIds([]);
+    setRecipeQuantities(new Map());
     formModal.open();
   }
 
   function openEditModal(bundle: Bundle) {
     setEditingItem(bundle);
-    // Bundle.ingredients is string[] (IDs)
-    setSelectedIngredientIds(bundle.ingredients || []);
+    // Ignore deleted ingredients
+    const recipe = bundle.ingredients.filter(i => ingredientsById.has(i.ingredientId));
+    setSelectedIngredientIds(recipe.map(i => i.ingredientId));
+    setRecipeQuantities(new Map(recipe.map(i => [i.ingredientId, i.quantity])));
     formModal.open();
   }
 
@@ -79,6 +73,11 @@ export function Bundles() {
     formModal.close();
     setEditingItem(null);
     setSelectedIngredientIds([]);
+    setRecipeQuantities(new Map());
+  }
+
+  function handleQuantityChange(ingredientId: string, quantity: number) {
+    setRecipeQuantities(prev => new Map(prev).set(ingredientId, quantity));
   }
 
   async function handleSubmit(bundle: Bundle): Promise<void> {
@@ -91,30 +90,50 @@ export function Bundles() {
       return;
     }
 
+    if (hasDuplicateName(bundles, bundle.name, editingItem?.id)) {
+      toast.error("Já existe um conjunto com este nome.");
+      return;
+    }
+
+    const recipe = selectedIngredientIds.map(ingredientId => ({
+      ingredientId,
+      quantity: recipeQuantities.get(ingredientId) ?? 0,
+    }));
+
+    const missing = recipe.filter(i => !(i.quantity > 0)).map(i => ingredientsById.get(i.ingredientId)?.name);
+    if (missing.length > 0) {
+      toast.error(`Informe a quantidade da receita para: ${missing.join(", ")}.`);
+      return;
+    }
+
     const bundleData: Bundle = {
-      name: bundle.name,
-      ingredients: selectedIngredientIds,
+      name: bundle.name.trim(),
+      ingredients: recipe,
     };
 
-    if (editingItem) {
-      // Update existing bundle
-      await updateDocument<Bundle>(Endpoints.bundles, editingItem.id!, bundleData);
-      const freshBundles = await getDocuments<Bundle>(Endpoints.bundles);
-      setBundles(await helpers.pullBundlesWithIngredients(freshBundles));
-      toast.success("Conjunto atualizado com sucesso!");
-    } else {
-      // Add new bundle
-      await addDocument<Bundle>(Endpoints.bundles, bundleData);
-      const freshBundles = await getDocuments<Bundle>(Endpoints.bundles);
-      setBundles(await helpers.pullBundlesWithIngredients(freshBundles));
-      toast.success("Conjunto adicionado com sucesso!");
+    try {
+      await save.mutateAsync({ id: editingItem?.id, data: bundleData });
+      if (editingItem) {
+        const withOverrides = cakes.filter(c =>
+          c.bundles?.some(b => b.id === editingItem.id && b.quantityOverrides.length > 0)
+        ).length;
+        toast.success(
+          withOverrides > 0
+            ? `Receita atualizada! ${withOverrides} bolo(s) com ajustes manuais mantêm os valores ajustados.`
+            : "Receita atualizada! Os bolos que usam este conjunto já seguem a nova receita."
+        );
+      } else {
+        toast.success("Conjunto adicionado com sucesso!");
+      }
+      closeFormModal();
+    } catch (err) {
+      console.error(err);
+      toast.error("Erro ao salvar o conjunto. Tente novamente.");
     }
-    
-    closeFormModal();
   }
 
   async function handleDelBundle(id: string): Promise<void> {
-    if (await helpers.checkBundleIsUsedInCakes(id)) {
+    if (isBundleUsedInCakes(id, cakes)) {
       toast.error("Este conjunto está sendo usado em um bolo e não pode ser removido.");
       return;
     }
@@ -123,11 +142,14 @@ export function Bundles() {
   }
 
   async function handleConfirmDelete(): Promise<void> {
-    if (selectedId) {
-      await deleteDocument(Endpoints.bundles, selectedId);
-      const bundles = await getDocuments<Bundle>(Endpoints.bundles);
-      setBundles(await helpers.pullBundlesWithIngredients(bundles));
+    if (!selectedId) return;
+    try {
+      await remove.mutateAsync(selectedId);
       toast.success("Conjunto removido com sucesso!");
+    } catch (err) {
+      console.error(err);
+      toast.error("Erro ao remover o conjunto. Tente novamente.");
+    } finally {
       confirmDelete.close();
       setSelectedId(null);
     }
@@ -148,8 +170,8 @@ export function Bundles() {
         <Page.PageTitle>Conjuntos</Page.PageTitle>
 
         <Page.PageActions>
-          <SearchBar 
-            value={searchTerm} 
+          <SearchBar
+            value={searchTerm}
             onChange={setSearchTerm}
             placeholder="Buscar por nome."
           />
@@ -161,22 +183,45 @@ export function Bundles() {
         </Page.PageActions>
       </Page.PageHeader>
 
-      {bundles.length === 0 ? (
+      {isLoading ? (
+        <Loading />
+      ) : error ? (
+        <Page.EmptyState>Erro ao carregar os conjuntos. Recarregue a página.</Page.EmptyState>
+      ) : bundles.length === 0 ? (
         <Page.EmptyState>Nenhum conjunto encontrado.</Page.EmptyState>
       ) : (
         <Table.EntityTable
           data={paginatedData}
           columns={[
-            { key: 'name', label: 'Nome' },
-            { 
-              key: 'hydratedIngredients', 
-              label: 'Ingredientes',
+            {
+              key: 'name',
+              label: 'Nome',
+              render: (bundle) => {
+                const issues = issuesByBundle.get(bundle.id) ?? [];
+                return (
+                  <>
+                    {bundle.name}
+                    {issues.length > 0 && (
+                      <>
+                        {" "}
+                        <Badge variant="warning" size="small" title={issues.join("\n")}>
+                          ⚠ Revisar
+                        </Badge>
+                      </>
+                    )}
+                  </>
+                );
+              }
+            },
+            {
+              key: 'hydratedIngredients',
+              label: 'Receita',
               sortable: false,
               render: (bundle) => (
                 <>
-                  {bundle.hydratedIngredients?.map((ingredient, index) => (
-                    <span key={ingredient.id}>
-                      {ingredient.name.trim()}
+                  {bundle.hydratedIngredients?.map((item, index) => (
+                    <span key={item.ingredientId}>
+                      {item.ingredient.name.trim()} ({item.quantity}{helpers.convertUnitForDisplay(item.ingredient.unit)})
                       {index < bundle.hydratedIngredients!.length - 1 && Common.tableItemSeparator}
                     </span>
                   ))}
@@ -206,8 +251,8 @@ export function Bundles() {
         />
       )}
 
-      <Modal 
-        isOpen={formModal.isOpen} 
+      <Modal
+        isOpen={formModal.isOpen}
         onClose={closeFormModal}
         title={editingItem ? "Editar Conjunto" : "Adicionar Conjunto"}
         size="small"
@@ -216,7 +261,7 @@ export function Bundles() {
             <Button type="button" variant="secondary" onClick={closeFormModal}>
               Cancelar
             </Button>
-            <Button type="submit" form="bundle-form" variant="primary">
+            <Button type="submit" form="bundle-form" variant="primary" disabled={isBusy}>
               {editingItem ? "Salvar Alterações" : "Adicionar Conjunto"}
             </Button>
           </FormActions>
@@ -229,6 +274,9 @@ export function Bundles() {
           handleOptionsChange={handleOptionsChange}
           getIngredientOptionsForSelect={getIngredientOptionsForSelect}
           selectedIngredientIds={selectedIngredientIds}
+          ingredientsById={ingredientsById}
+          quantities={recipeQuantities}
+          onQuantityChange={handleQuantityChange}
           isEditing={!!editingItem}
           hideActions
         />

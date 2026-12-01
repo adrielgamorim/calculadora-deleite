@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app";
-import { getFirestore } from "firebase/firestore";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from "firebase/firestore";
 import {
   getAuth,
   signInWithPopup,
@@ -20,7 +20,10 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app);
+// Persistent IndexedDB cache: fewer billed reads and real offline support for the PWA
+export const db = initializeFirestore(app, {
+  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+});
 export const auth = getAuth(app);
 const provider = new GoogleAuthProvider();
 
@@ -28,7 +31,6 @@ export const signInWithGoogle = async () => {
   try {
     await setPersistence(auth, browserLocalPersistence);
     const credentials = await signInWithPopup(auth, provider);
-    console.log("Logged in successfully!");
     return credentials;
   } catch (error) {
     console.error("Error logging in: ", error);

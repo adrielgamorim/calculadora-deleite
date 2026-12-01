@@ -1,16 +1,13 @@
-import type { Cake } from "@models/Cake";
 import type { Price } from "@models/Price";
-import type { Config as ConfigModel } from "@models/Config";
 import { helpers } from "@helpers/helpers";
-import { Endpoints } from "@data/Endpoints";
-import { useState, useEffect, useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { Loading } from "@components/Loading";
-import { getDocuments } from "@requests/requests";
+import { useCatalog, useConfigQuery } from "@hooks/useCatalog";
 import { useColumnSort } from "@hooks/useColumnSort";
 import { useColumnVisibility } from "@hooks/useColumnVisibility";
 import { ColumnFilterMenu } from "@components/ColumnFilterMenu";
 import { useToastContext } from "@hooks/useToastContext";
-import { DEFAULT_CONFIG, calculateCakePrices, formatPrice, validateConfig } from "@domain/pricing";
+import { calculateCakePrices, formatPrice, validateConfig } from "@domain/pricing";
 import * as Page from "@components/PageLayout.styled";
 import * as Table from "@components/table";
 
@@ -46,30 +43,15 @@ const defaultVisibleColumns = [
 const columnFilterOptions = columns.map(c => ({ key: c.key as string, label: c.label }));
 
 export function DashboardCalculator() {
-  const [config, setConfig] = useState<ConfigModel | null>(null);
-  const [cakes, setCakes] = useState<Cake[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { cakes, isLoading: catalogLoading, error: catalogError } = useCatalog();
+  const { data: config, isPending: configLoading, error: configError } = useConfigQuery();
+  const loading = catalogLoading || configLoading;
+  const loadError = catalogError ?? configError;
   const toast = useToastContext();
 
   const { visibleColumns, toggleColumn, isColumnVisible } = useColumnVisibility(
     defaultVisibleColumns
   );
-
-  useEffect(() => {
-    Promise.all([
-      getDocuments<ConfigModel>(Endpoints.config),
-      getDocuments<Cake>(Endpoints.cakes)
-    ])
-      .then(async ([configData, cakesData]) => {
-        setConfig(configData[0] ?? DEFAULT_CONFIG);
-        setCakes(await helpers.pullCakesWithIngredients(cakesData));
-      })
-      .catch(err => {
-        console.error(err);
-        toast.error("Erro ao carregar os dados da calculadora.");
-      })
-      .finally(() => setLoading(false));
-  }, [toast]);
 
   const configErrors = useMemo(() => (config ? validateConfig(config) : []), [config]);
 
@@ -123,6 +105,10 @@ export function DashboardCalculator() {
 
   function renderContent() {
     if (loading) return <Loading />;
+
+    if (loadError) {
+      return <Page.EmptyState>Erro ao carregar os dados da calculadora. Recarregue a página.</Page.EmptyState>;
+    }
 
     if (configErrors.length > 0) {
       return (

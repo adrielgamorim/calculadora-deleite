@@ -8,6 +8,8 @@ interface BundleDetailsProps {
     ingredientId: string;
     ingredient: { name: string; unit: string };
     quantity: number;
+    recipeQuantity?: number;
+    isOverride?: boolean;
   }>;
   convertUnitForDisplay: (unit: string) => string;
 }
@@ -29,11 +31,12 @@ export function BundleDetails({ bundleName, ingredients, convertUnitForDisplay }
           ingredients.map(item => (
             <S.IngredientItem key={item.ingredientId}>
               {item.ingredient.name}: {item.quantity}{convertUnitForDisplay(item.ingredient.unit)}
+              {item.isOverride && ` (ajustado; receita: ${item.recipeQuantity}${convertUnitForDisplay(item.ingredient.unit)})`}
             </S.IngredientItem>
           ))
         ) : (
           <S.EmptyMessage>
-            Quantidades não definidas para este bolo
+            Receita sem ingredientes
           </S.EmptyMessage>
         )}
       </S.IngredientsList>

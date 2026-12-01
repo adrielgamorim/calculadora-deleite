@@ -1,9 +1,11 @@
 import { useState, useEffect } from "react";
 import type { Config as ConfigModel } from "@models/Config";
-import { getDocuments, addDocument, updateDocument } from "@requests/requests";
+import { addDocument, updateDocument } from "@requests/requests";
 import { Endpoints } from "@data/Endpoints";
 import { helpers } from "@helpers/helpers";
 import { DEFAULT_CONFIG, validateConfig } from "@domain/pricing";
+import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys, useConfigQuery } from "@hooks/useCatalog";
 import { useToastContext } from "@hooks/useToastContext";
 import { Modal } from "@components/Modal";
 import { FormGroup } from "@components/form/FormGroup";
@@ -13,6 +15,7 @@ import { FormActions } from "@components/form/FormActions";
 import { Input } from "@components/atoms/Input";
 import { Select } from "@components/atoms/Select";
 import { Button } from "@components/atoms/Button";
+import { DataMigration } from "@components/DataMigration";
 
 interface ConfigModalProps {
   isOpen: boolean;
@@ -31,17 +34,16 @@ export function ConfigModal({ isOpen, onClose }: ConfigModalProps) {
     roundingStrategy: "none" as ConfigModel["roundingStrategy"]
   });
   const toast = useToastContext();
+  const queryClient = useQueryClient();
+  const { data: currentConfig } = useConfigQuery();
 
   useEffect(() => {
-    if (isOpen) {
-      loadConfig();
+    if (isOpen && currentConfig) {
+      loadConfig(currentConfig);
     }
-  }, [isOpen]);
+  }, [isOpen, currentConfig]);
 
-  async function loadConfig() {
-    const data = await getDocuments<ConfigModel>(Endpoints.config);
-    const config = data[0] ?? DEFAULT_CONFIG;
-    
+  function loadConfig(config: ConfigModel = DEFAULT_CONFIG) {
     setSavedConfig(config);
     setFormData({
       conversionRate: config.conversionRate.toString().replace('.', ','),
@@ -107,6 +109,7 @@ export function ConfigModal({ isOpen, onClose }: ConfigModalProps) {
     }
     
     setSavedConfig(newConfig);
+    await queryClient.invalidateQueries({ queryKey: queryKeys.config });
     toast.success("Configurações salvas com sucesso!");
     onClose();
   }
@@ -211,6 +214,8 @@ export function ConfigModal({ isOpen, onClose }: ConfigModalProps) {
           </Button>
         </FormActions>
       </form>
+
+      <DataMigration />
     </Modal>
   );
 }

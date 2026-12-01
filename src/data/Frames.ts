@@ -1,5 +1,13 @@
-export class Frames {
-    static readonly frame15 = "frame15";
-    static readonly frame25 = "frame25";
-    static readonly frame35 = "frame35";
+export const Frames = {
+    frame15: "frame15",
+    frame25: "frame25",
+    frame35: "frame35",
+} as const;
+
+export type Frames = typeof Frames[keyof typeof Frames];
+
+export const FRAME_VALUES: readonly Frames[] = Object.values(Frames);
+
+export function isFrame(value: unknown): value is Frames {
+    return typeof value === "string" && (FRAME_VALUES as readonly string[]).includes(value);
 }

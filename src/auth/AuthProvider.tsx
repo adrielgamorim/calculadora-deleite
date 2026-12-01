@@ -5,11 +5,13 @@ import { auth, signInWithGoogle as svcSignInWithGoogle, logout as svcLogout } fr
 import { AuthContext, type AuthContextShape } from "@auth/authContext";
 import type { User } from "firebase/auth";
 import { useModal } from "@hooks/useModal";
+import { useQueryClient } from "@tanstack/react-query";
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const confirmLogoutModal = useModal();
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => {
@@ -28,13 +30,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       confirmLogoutModal.open();
     } else {
       await svcLogout();
+      queryClient.clear();
     }
-  }, [confirmLogoutModal]);
+  }, [confirmLogoutModal, queryClient]);
 
   const handleConfirmLogout = useCallback(async () => {
     await svcLogout();
+    queryClient.clear();
     confirmLogoutModal.close();
-  }, [confirmLogoutModal]);
+  }, [confirmLogoutModal, queryClient]);
 
   const value: AuthContextShape = useMemo(
     () => ({ user, loading, signInWithGoogle, signOut, confirmLogoutModal, handleConfirmLogout }),

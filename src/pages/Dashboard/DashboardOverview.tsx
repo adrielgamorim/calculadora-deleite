@@ -1,6 +1,5 @@
-import { useEffect, useState, useMemo } from "react";
-import { getDocuments } from "@requests/requests";
-import { Endpoints } from "@data/Endpoints";
+import { useMemo } from "react";
+import { useCatalog } from "@hooks/useCatalog";
 import type { Ingredient } from "@models/Ingredient";
 import type { Bundle } from "@models/Bundle";
 import type { Cake } from "@models/Cake";
@@ -15,24 +14,7 @@ interface CakeWithPrice {
 }
 
 export function DashboardOverview() {
-  const [ingredients, setIngredients] = useState<Ingredient[]>([]);
-  const [bundles, setBundles] = useState<Bundle[]>([]);
-  const [cakes, setCakes] = useState<Cake[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    Promise.all([
-      getDocuments<Ingredient>(Endpoints.ingredients),
-      getDocuments<Bundle>(Endpoints.bundles),
-      getDocuments<Cake>(Endpoints.cakes)
-    ]).then(async ([ingredientsData, bundlesData, cakesData]) => {
-      setIngredients(ingredientsData);
-      setBundles(bundlesData);
-      const hydratedCakes = await helpers.pullCakesWithIngredients(cakesData);
-      setCakes(hydratedCakes);
-      setLoading(false);
-    });
-  }, []);
+  const { ingredients, bundles, cakes, isLoading: loading } = useCatalog();
 
   // Overview stats use the ingredient cost (before markup/packaging)
   function calculateCakePrice(cake: Cake): number {

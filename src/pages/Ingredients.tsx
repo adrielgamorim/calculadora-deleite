@@ -2,12 +2,14 @@ import type { Ingredient } from "@models/Ingredient";
 import { helpers } from "@helpers/helpers";
 import { Button } from "@components/atoms/Button";
 import { Endpoints } from "@data/Endpoints";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Actions } from "@components/Actions";
 import { useColumnSort } from "@hooks/useColumnSort";
 import { usePagination } from "@hooks/usePagination";
 import { IngredientForm } from "@components/IngredientForm";
-import { getDocuments, addDocument, deleteDocument, updateDocument } from "@requests/requests";
+import { queryKeys, useCatalog, useEntityMutations } from "@hooks/useCatalog";
+import { hasDuplicateName, isIngredientUsedInBundles, isIngredientUsedInCakes } from "@domain/catalog";
+import { Loading } from "@components/Loading";
 import { RiMenuUnfold3Line } from "react-icons/ri";
 import { SearchBar } from "@components/SearchBar";
 import { useSearch } from "@hooks/useSearch";
@@ -20,7 +22,8 @@ import * as Table from "@components/table";
 import * as Page from "@components/PageLayout.styled";
 
 export function Ingredients() {
-  const [ingredients, setIngredients] = useState<Ingredient[]>([]);
+  const { ingredients, bundles, cakes, isLoading, error } = useCatalog();
+  const { save, remove, isBusy } = useEntityMutations<Ingredient>(Endpoints.ingredients, queryKeys.ingredients);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editingItem, setEditingItem] = useState<Ingredient | null>(null);
   const { searchTerm, setSearchTerm, filteredData } = useSearch(ingredients, ['name', 'unit']);
@@ -39,12 +42,6 @@ export function Ingredients() {
   const confirmDelete = useModal();
   const formModal = useModal();
   const toast = useToastContext();
-
-  useEffect(() => {
-    Promise.resolve(
-      getDocuments<Ingredient>(Endpoints.ingredients)
-    ).then(data => setIngredients(data));
-  }, []);
 
   function openAddModal() {
     setEditingItem(null);
@@ -68,37 +65,39 @@ export function Ingredients() {
     }
 
     // Parse decimal values
-    const parsedIngredient = {
-      ...ingredient,
-      price: helpers.parseDecimal(ingredient.price as unknown as string),
-      quantity: helpers.parseDecimal(ingredient.quantity as unknown as string)
+    const parsedIngredient: Ingredient = {
+      name: ingredient.name.trim(),
+      unit: ingredient.unit,
+      price: helpers.parseDecimal(String(ingredient.price)),
+      quantity: helpers.parseDecimal(String(ingredient.quantity))
     };
 
-    if (editingItem) {
-      // Update existing ingredient
-      await updateDocument<Ingredient>(Endpoints.ingredients, editingItem.id!, parsedIngredient);
-      setIngredients(await getDocuments<Ingredient>(Endpoints.ingredients));
-      toast.success("Ingrediente atualizado com sucesso!");
-    } else {
-      // Add new ingredient
-      if (ingredients.some(i => i.name === parsedIngredient.name)) {
-        toast.error("Este ingrediente já está na lista.");
-        return;
-      }
-      await addDocument<Ingredient>(Endpoints.ingredients, parsedIngredient);
-      setIngredients(await getDocuments<Ingredient>(Endpoints.ingredients));
-      toast.success("Ingrediente adicionado com sucesso!");
+    if (!(parsedIngredient.price > 0) || !(parsedIngredient.quantity > 0)) {
+      toast.error("Preço e quantidade devem ser números maiores que 0.");
+      return;
     }
-    
-    closeFormModal();
+
+    if (hasDuplicateName(ingredients, parsedIngredient.name, editingItem?.id)) {
+      toast.error("Já existe um ingrediente com este nome.");
+      return;
+    }
+
+    try {
+      await save.mutateAsync({ id: editingItem?.id, data: parsedIngredient });
+      toast.success(editingItem ? "Ingrediente atualizado com sucesso!" : "Ingrediente adicionado com sucesso!");
+      closeFormModal();
+    } catch (err) {
+      console.error(err);
+      toast.error("Erro ao salvar o ingrediente. Tente novamente.");
+    }
   }
 
   async function handleDelIngredient(id: string): Promise<void> {
-    if (await helpers.checkIngredientIsUsedInBundles(id)) {
+    if (isIngredientUsedInBundles(id, bundles)) {
       toast.error("Este ingrediente está sendo usado em um conjunto e não pode ser removido.");
       return;
     }
-    if (await helpers.checkIngredientIsUsedInCakes(id)) {
+    if (isIngredientUsedInCakes(id, cakes)) {
       toast.error("Este ingrediente está sendo usado em um bolo e não pode ser removido.");
       return;
     }
@@ -108,10 +107,14 @@ export function Ingredients() {
   }
 
   async function handleConfirmDelete(): Promise<void> {
-    if (selectedId) {
-      await deleteDocument(Endpoints.ingredients, selectedId);
-      setIngredients(await getDocuments<Ingredient>(Endpoints.ingredients));
+    if (!selectedId) return;
+    try {
+      await remove.mutateAsync(selectedId);
       toast.success("Ingrediente removido com sucesso!");
+    } catch (err) {
+      console.error(err);
+      toast.error("Erro ao remover o ingrediente. Tente novamente.");
+    } finally {
       confirmDelete.close();
       setSelectedId(null);
     }
@@ -139,7 +142,11 @@ export function Ingredients() {
         </Page.PageActions>
       </Page.PageHeader>
 
-      {ingredients.length === 0 ? (
+      {isLoading ? (
+        <Loading />
+      ) : error ? (
+        <Page.EmptyState>Erro ao carregar os ingredientes. Recarregue a página.</Page.EmptyState>
+      ) : ingredients.length === 0 ? (
         <Page.EmptyState>Nenhum ingrediente encontrado.</Page.EmptyState>
       ) : (
         <Table.EntityTable
@@ -189,7 +196,7 @@ export function Ingredients() {
             <Button type="button" variant="secondary" onClick={closeFormModal}>
               Cancelar
             </Button>
-            <Button type="submit" form="ingredient-form" variant="primary">
+            <Button type="submit" form="ingredient-form" variant="primary" disabled={isBusy}>
               {editingItem ? "Salvar Alterações" : "Adicionar Ingrediente"}
             </Button>
           </FormActions>

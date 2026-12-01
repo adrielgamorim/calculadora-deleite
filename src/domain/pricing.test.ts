@@ -43,12 +43,15 @@ function makeCake(frame: Frames = Frames.frame15): Cake {
     hydratedBundles: [
       {
         id: "ganache",
-        ingredientQuantities: [],
-        bundle: { id: "ganache", name: "Ganache", ingredients: ["cocoa", "milk"] },
-        bundleIngredients: [cocoa, milk],
+        quantityOverrides: [],
+        bundle: {
+          id: "ganache",
+          name: "Ganache",
+          ingredients: [{ ingredientId: "cocoa", quantity: 100 }, { ingredientId: "milk", quantity: 400 }],
+        },
         hydratedQuantities: [
-          { ingredientId: "cocoa", quantity: 100, ingredient: cocoa }, // 10,00
-          { ingredientId: "milk", quantity: 400, ingredient: milk }, // 2,00
+          { ingredientId: "cocoa", quantity: 100, recipeQuantity: 100, isOverride: false, ingredient: cocoa }, // 10,00
+          { ingredientId: "milk", quantity: 400, recipeQuantity: 400, isOverride: false, ingredient: milk }, // 2,00
         ],
       },
     ],

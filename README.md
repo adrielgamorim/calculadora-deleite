@@ -5,8 +5,9 @@ Aplicação web para calcular preços de bolos baseado em ingredientes, conjunto
 ## 🚀 Funcionalidades
 
 - **Gestão de Ingredientes**: Cadastro de ingredientes com preço, quantidade e unidade
-- **Conjuntos de Ingredientes**: Agrupe ingredientes relacionados para facilitar criação de receitas
-- **Receitas de Bolos**: Crie bolos usando ingredientes e conjuntos, com quantidades específicas
+- **Conjuntos (receitas-base)**: Receitas como recheios e coberturas, com as quantidades de cada ingrediente
+- **Receitas de Bolos**: Crie bolos usando conjuntos (com a receita-base, ajustável por bolo) e ingredientes extras
+- **Migração de dados**: Converte dados antigos para o formato atual, com backup obrigatório (Configurações → Manutenção de dados)
 - **Calculadora de Preços**: Calcule automaticamente:
   - Preço base (custo dos ingredientes)
   - Preço com embalagem (por tamanho: 15cm, 25cm, 35cm)
