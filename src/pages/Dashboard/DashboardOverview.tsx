@@ -4,6 +4,7 @@ import { formatPrice } from "@domain/pricing";
 import { computeOverview } from "@domain/overview";
 import { sizeName } from "@domain/sizes";
 import { Skeleton } from "@components/atoms/Skeleton";
+import { SalesOverview } from "./SalesOverview";
 import * as S from "./DashboardOverview.styled";
 
 export function DashboardOverview() {
@@ -28,6 +29,10 @@ export function DashboardOverview() {
   return (
     <S.Container>
       <h1>Visão Geral</h1>
+
+      <SalesOverview />
+
+      <h2>Catálogo e custos</h2>
 
       {/* Metrics Section */}
       <S.MetricsSection>

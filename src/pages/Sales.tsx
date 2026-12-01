@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import styled from "styled-components";
-import { RiMenuUnfold3Line } from "react-icons/ri";
+import { RiMenuUnfold3Line, RiFileExcel2Line, RiCalendarLine, RiListUnordered } from "react-icons/ri";
 import type { Customer } from "@models/Customer";
 import type { Order, OrderStatus } from "@models/Order";
 import { Endpoints } from "@data/Endpoints";
@@ -36,6 +36,9 @@ import {
   type OrderFilters,
 } from "@domain/orders";
 import { formatPrice } from "@domain/pricing";
+import { ordersCsv } from "@domain/salesStats";
+import { helpers } from "@helpers/helpers";
+import { OrdersCalendar } from "@components/OrdersCalendar";
 import * as Table from "@components/table";
 import * as Page from "@components/PageLayout.styled";
 
@@ -115,7 +118,8 @@ function dayHeading(date: string, today: string, overdue: boolean): string {
 const EMPTY_CUSTOMERS: Customer[] = [];
 const UNKNOWN_COST_HINT = "Há itens sem custo informado; o lucro está superestimado.";
 
-type FormMode = { kind: "add" } | { kind: "edit"; order: Order } | { kind: "duplicate"; source: Order };
+type FormMode = { kind: "add"; dueDate?: string } | { kind: "edit"; order: Order } | { kind: "duplicate"; source: Order };
+type View = "list" | "calendar";
 
 export function Sales() {
   const today = toISODate(new Date());
@@ -138,11 +142,15 @@ export function Sales() {
   const [formMode, setFormMode] = useState<FormMode>({ kind: "add" });
   const [formKey, setFormKey] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [view, setView] = useState<View>("list");
+  const [calendarMonth, setCalendarMonth] = useState(() => today.slice(0, 7));
 
   const filtered = useMemo(
     () => filterOrders(orders, { ...periodRange(period, today, custom), status, paid, search }),
     [orders, period, today, custom, status, paid, search]
   );
+  // The calendar has its own month navigation: same filters, without the period
+  const calendarOrders = useMemo(() => filterOrders(orders, { status, paid, search }), [orders, status, paid, search]);
   const rows: OrderRow[] = useMemo(
     () => filtered.map(order => {
       const totals = orderTotals(order);
@@ -176,7 +184,7 @@ export function Sales() {
     formMode.kind === "edit" ? formMode.order
     : formMode.kind === "duplicate"
       ? { ...formMode.source, id: undefined, orderDate: today, dueDate: today, dueTime: undefined, status: "pending", paid: false, createdAt: undefined }
-      : emptyOrder(today);
+      : { ...emptyOrder(today), dueDate: formMode.dueDate ?? today };
   const editingId = formMode.kind === "edit" ? formMode.order.id : undefined;
 
   async function handleSubmit(order: Order, saveCustomer: boolean) {
@@ -342,6 +350,23 @@ export function Sales() {
         <Page.PageTitle>Vendas</Page.PageTitle>
         <Page.PageActions>
           <SearchBar value={search} onChange={setSearch} placeholder="Buscar cliente, telefone ou item." />
+          <Button
+            variant="secondary"
+            onClick={() => setView(v => (v === "list" ? "calendar" : "list"))}
+            disabled={isLoading || !!error}
+          >
+            {view === "list" ? <RiCalendarLine size={18} /> : <RiListUnordered size={18} />}
+            {view === "list" ? "Calendário" : "Lista"}
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => helpers.downloadTextFile(`vendas-${today}.csv`, ordersCsv(data), "text/csv;charset=utf-8")}
+            disabled={view !== "list" || rows.length === 0}
+            title="Exporta os pedidos do filtro atual"
+          >
+            <RiFileExcel2Line size={18} />
+            Exportar CSV
+          </Button>
           <Button variant="primary" onClick={() => openForm({ kind: "add" })} disabled={isLoading || !!error}>
             <RiMenuUnfold3Line size={20} />
             Novo Pedido
@@ -361,14 +386,16 @@ export function Sales() {
           </Upcoming>
 
           <Filters>
-            <Select aria-label="Período" value={period} onChange={e => setPeriod(e.target.value as Period)}>
-              <option value="this_month">Este mês</option>
-              <option value="last_month">Mês passado</option>
-              <option value="upcoming">Próximos 30 dias</option>
-              <option value="all">Todos</option>
-              <option value="custom">Personalizado</option>
-            </Select>
-            {period === "custom" && (
+            {view === "list" && (
+              <Select aria-label="Período" value={period} onChange={e => setPeriod(e.target.value as Period)}>
+                <option value="this_month">Este mês</option>
+                <option value="last_month">Mês passado</option>
+                <option value="upcoming">Próximos 30 dias</option>
+                <option value="all">Todos</option>
+                <option value="custom">Personalizado</option>
+              </Select>
+            )}
+            {view === "list" && period === "custom" && (
               <>
                 <Input type="date" aria-label="De" value={custom.from} onChange={e => setCustom({ ...custom, from: e.target.value })} />
                 <Input type="date" aria-label="Até" value={custom.to} onChange={e => setCustom({ ...custom, to: e.target.value })} />
@@ -385,16 +412,29 @@ export function Sales() {
             </Select>
           </Filters>
 
-          <Summary aria-label="Resumo do período">
-            <div>Pedidos<strong>{summary.count}</strong></div>
-            <div>Faturamento<strong>R$ {formatPrice(summary.revenue)}</strong></div>
-            <div title={summary.hasUnknownCost ? UNKNOWN_COST_HINT : undefined}>
-              Lucro estimado{summary.hasUnknownCost ? "*" : ""}<strong>R$ {formatPrice(summary.profit)}</strong>
-            </div>
-            <div>A receber<strong>R$ {formatPrice(summary.receivable)}</strong></div>
-          </Summary>
+          {view === "calendar" ? (
+            <OrdersCalendar
+              orders={calendarOrders}
+              month={calendarMonth}
+              today={today}
+              onMonthChange={setCalendarMonth}
+              onSelectOrder={order => openForm({ kind: "edit", order })}
+              onSelectDay={date => openForm({ kind: "add", dueDate: date })}
+            />
+          ) : (
+            <>
+              <Summary aria-label="Resumo do período">
+                <div>Pedidos<strong>{summary.count}</strong></div>
+                <div>Faturamento<strong>R$ {formatPrice(summary.revenue)}</strong></div>
+                <div title={summary.hasUnknownCost ? UNKNOWN_COST_HINT : undefined}>
+                  Lucro estimado{summary.hasUnknownCost ? "*" : ""}<strong>R$ {formatPrice(summary.profit)}</strong>
+                </div>
+                <div>A receber<strong>R$ {formatPrice(summary.receivable)}</strong></div>
+              </Summary>
 
-          {renderTable()}
+              {renderTable()}
+            </>
+          )}
         </>
       )}
 

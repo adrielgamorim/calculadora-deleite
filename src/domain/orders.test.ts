@@ -196,6 +196,14 @@ describe("customers", () => {
     ]);
     expect(findCustomer([{ id: "cu1", name: "Maria Silva" }], " MARIA  silva ")?.id).toBe("cu1");
   });
+
+  it("does not suggest the old name of a renamed customer", () => {
+    const suggestions = customerSuggestions(
+      [{ id: "cu1", name: "Maria Silva" }],
+      [order({ name: "Maria", customerId: "cu1" }), order({ name: "Ex-cliente", customerId: "deleted" })]
+    );
+    expect(suggestions.map(s => s.name)).toEqual(["Ex-cliente", "Maria Silva"]);
+  });
 });
 
 describe("whatsapp", () => {
