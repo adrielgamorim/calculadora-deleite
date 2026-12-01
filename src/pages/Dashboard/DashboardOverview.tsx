@@ -6,6 +6,7 @@ import type { Bundle } from "@models/Bundle";
 import type { Cake } from "@models/Cake";
 import { Frames } from "@data/Frames";
 import { helpers } from "@helpers/helpers";
+import { calculateCakeBaseCost } from "@domain/pricing";
 import * as S from "./DashboardOverview.styled";
 
 interface CakeWithPrice {
@@ -33,26 +34,9 @@ export function DashboardOverview() {
     });
   }, []);
 
+  // Overview stats use the ingredient cost (before markup/packaging)
   function calculateCakePrice(cake: Cake): number {
-    let basePrice = 0;
-
-    // Add direct ingredients
-    if (cake.hydratedIngredients) {
-      cake.hydratedIngredients.forEach(hydrated => {
-        basePrice += helpers.calculateIngredientCost(hydrated.ingredient, hydrated.quantity);
-      });
-    }
-
-    // Add bundle ingredients
-    if (cake.hydratedBundles) {
-      cake.hydratedBundles.forEach(hydratedBundle => {
-        hydratedBundle.hydratedQuantities?.forEach(hydrated => {
-          basePrice += helpers.calculateIngredientCost(hydrated.ingredient, hydrated.quantity);
-        });
-      });
-    }
-
-    return basePrice;
+    return calculateCakeBaseCost(cake);
   }
 
   function getTop3MostExpensiveCakes(): CakeWithPrice[] {
@@ -188,7 +172,7 @@ export function DashboardOverview() {
         </S.MetricCard>
         <S.MetricCard>
           <S.MetricIcon>💰</S.MetricIcon>
-          <S.MetricLabel>Preço Médio</S.MetricLabel>
+          <S.MetricLabel>Custo Médio</S.MetricLabel>
           <S.MetricValue>R$ {helpers.humanizePrice(averagePrice)}</S.MetricValue>
         </S.MetricCard>
       </S.MetricsSection>
@@ -197,7 +181,7 @@ export function DashboardOverview() {
       <S.ContentSection>
         {/* Top 3 Cakes */}
         <S.StatsBox>
-          <h2>Top 3 Bolos Mais Caros</h2>
+          <h2>Top 3 Bolos de Maior Custo</h2>
           {top3Cakes.length === 0 ? (
             <p>Nenhum bolo cadastrado</p>
           ) : (
@@ -253,7 +237,7 @@ export function DashboardOverview() {
 
           {/* Price Range */}
           <S.StatsBox>
-            <h2>Faixa de Preços</h2>
+            <h2>Faixa de Custos</h2>
             {cakes.length === 0 ? (
               <p>Nenhum bolo cadastrado</p>
             ) : (

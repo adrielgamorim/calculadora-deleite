@@ -3,6 +3,7 @@ import type { Config as ConfigModel } from "@models/Config";
 import { getDocuments, addDocument, updateDocument } from "@requests/requests";
 import { Endpoints } from "@data/Endpoints";
 import { helpers } from "@helpers/helpers";
+import { DEFAULT_CONFIG, validateConfig } from "@domain/pricing";
 import { useToastContext } from "@hooks/useToastContext";
 import { Modal } from "@components/Modal";
 import { FormGroup } from "@components/form/FormGroup";
@@ -39,16 +40,7 @@ export function ConfigModal({ isOpen, onClose }: ConfigModalProps) {
 
   async function loadConfig() {
     const data = await getDocuments<ConfigModel>(Endpoints.config);
-    const config = data[0] || {
-      name: "Configurações",
-      conversionRate: 1.0,
-      frame15PackagingPrice: 0.0,
-      frame25PackagingPrice: 0.0,
-      frame35PackagingPrice: 0.0,
-      slicePackagingPrice: 0.0,
-      ifoodTax: 0.0,
-      roundingStrategy: "none" as ConfigModel["roundingStrategy"]
-    };
+    const config = data[0] ?? DEFAULT_CONFIG;
     
     setSavedConfig(config);
     setFormData({
@@ -94,12 +86,24 @@ export function ConfigModal({ isOpen, onClose }: ConfigModalProps) {
       }
     });
 
+    const errors = validateConfig(newConfig);
+    if (errors.length > 0) {
+      errors.forEach(message => toast.error(message));
+      return;
+    }
+
     // Salvar no Firebase
-    if (savedConfig.id) {
-      await updateDocument(Endpoints.config, savedConfig.id, newConfig);
-    } else {
-      const newId = await addDocument(Endpoints.config, newConfig);
-      newConfig.id = newId;
+    try {
+      if (savedConfig.id) {
+        await updateDocument(Endpoints.config, savedConfig.id, newConfig);
+      } else {
+        const newId = await addDocument(Endpoints.config, newConfig);
+        newConfig.id = newId;
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error("Erro ao salvar as configurações.");
+      return;
     }
     
     setSavedConfig(newConfig);
@@ -116,7 +120,7 @@ export function ConfigModal({ isOpen, onClose }: ConfigModalProps) {
     >
       <form onSubmit={(e) => { e.preventDefault(); handleSave(); }}>
         <FormGroup horizontal>
-          <Label htmlFor="conversion-rate">Taxa de conversão (%)</Label>
+          <Label htmlFor="conversion-rate">Custo sobre o preço / CMV (%)</Label>
           <Input
             type="text"
             id="conversion-rate"
@@ -124,7 +128,7 @@ export function ConfigModal({ isOpen, onClose }: ConfigModalProps) {
             onChange={(e) => handleInputChange('conversionRate', e.target.value)}
             placeholder="Ex: 30"
           />
-          <HelperText>Margem de lucro aplicada sobre o custo base</HelperText>
+          <HelperText>Quanto do preço de venda é custo de ingredientes. Ex.: 30 → preço = custo ÷ 0,30 (100 = sem margem)</HelperText>
         </FormGroup>
 
         <FormGroup horizontal>
@@ -136,7 +140,7 @@ export function ConfigModal({ isOpen, onClose }: ConfigModalProps) {
             onChange={(e) => handleInputChange('ifoodTax', e.target.value)}
             placeholder="Ex: 15"
           />
-          <HelperText>Taxa cobrada pela plataforma de delivery</HelperText>
+          <HelperText>Comissão da plataforma sobre o preço final. O preço é ajustado para você receber o valor praticado.</HelperText>
         </FormGroup>
 
         <FormGroup horizontal>
@@ -147,11 +151,11 @@ export function ConfigModal({ isOpen, onClose }: ConfigModalProps) {
             onChange={(e) => handleInputChange('roundingStrategy', e.target.value as ConfigModel["roundingStrategy"])}
           >
             <option value="none">Nenhum</option>
-            <option value="to_90">Arredondar para .90</option>
-            <option value="to_50">Arredondar para .50</option>
-            <option value="to_integer">Arredondar para inteiro</option>
+            <option value="to_90">Próximo ,90</option>
+            <option value="to_50">Próximo ,50</option>
+            <option value="to_integer">Próximo inteiro</option>
           </Select>
-          <HelperText>Como arredondar os preços finais</HelperText>
+          <HelperText>Os preços finais são sempre arredondados para cima</HelperText>
         </FormGroup>
 
         <FormGroup horizontal>

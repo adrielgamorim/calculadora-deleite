@@ -4,6 +4,7 @@ import type { Cake } from "@models/Cake";
 import type { Ingredient } from "@models/Ingredient";
 import { Frames } from "@data/Frames";
 import { getDocuments, getDocumentById } from "@requests/requests";
+import { calculateIngredientCost, formatPrice, roundUpToCents } from "@domain/pricing";
 
 export const helpers = {
   parseDecimal(value: string): number {
@@ -11,17 +12,11 @@ export const helpers = {
   },
 
   ceilDecimal(value: number): number {
-    return Math.ceil(value * 100) / 100
+    return roundUpToCents(value);
   },
 
   humanizePrice(price: number): string {
-    price = this.ceilDecimal(price);
-    const parts = price.toString().split('.');
-    if (!parts[1]) return parts[0] + ',00';
-    if (parts[1].length === 1) {
-      parts[1] += '0';
-    }
-    return parts.join(',');
+    return formatPrice(price);
   },
 
   convertUnitForDisplay(unit: string): string {
@@ -37,21 +32,7 @@ export const helpers = {
   },
 
   calculateIngredientCost(ingredient: { price: number; quantity: number; unit: string }, usedQuantity: number): number {
-    let quantity: number = ingredient.quantity;
-
-    // Calculate price per unit
-    if (ingredient.unit === "un") {
-      const singleUnitPrice = ingredient.price / quantity;
-      return singleUnitPrice * usedQuantity;
-    }
-
-    // Convert kg/l to g/ml for consistent calculation
-    if (ingredient.unit === "kg" || ingredient.unit === "l") {
-      quantity *= 1000;
-    }
-
-    const pricePerUnit = ingredient.price / quantity;
-    return pricePerUnit * usedQuantity;
+    return calculateIngredientCost(ingredient, usedQuantity);
   },
 
   getFrameName(frame: Frames): string {

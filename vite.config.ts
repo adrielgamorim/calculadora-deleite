@@ -17,6 +17,7 @@ export default defineConfig({
       '@components': path.resolve(__dirname, 'src/components'),
       '@contexts': path.resolve(__dirname, 'src/contexts'),
       '@data': path.resolve(__dirname, 'src/data'),
+      '@domain': path.resolve(__dirname, 'src/domain'),
       '@helpers': path.resolve(__dirname, 'src/helpers'),
       '@hooks': path.resolve(__dirname, 'src/hooks'),
       '@models': path.resolve(__dirname, 'src/models'),
