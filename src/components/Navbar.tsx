@@ -77,6 +77,14 @@ export function Navbar() {
           Vendas
         </Button>
       </Link>
+      <Link to="/clientes">
+        <Button
+          variant="ghost"
+          className={location.pathname === "/clientes" ? "active" : ""}
+        >
+          Clientes
+        </Button>
+      </Link>
       <Link to="/tamanhos">
         <Button
           variant="ghost"

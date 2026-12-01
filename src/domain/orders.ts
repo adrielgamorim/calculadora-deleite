@@ -272,14 +272,19 @@ export interface CustomerSuggestion {
   customerId?: string;
 }
 
-/** Saved customers first, then names from past orders not saved yet (unique by normalized name). */
+/**
+ * Saved customers first, then names from past orders not saved yet (unique by normalized name).
+ * Orders linked to a saved customer are skipped, so a renamed customer's old name is not offered.
+ */
 export function customerSuggestions(customers: Customer[], orders: Order[]): CustomerSuggestion[] {
   const byName = new Map<string, CustomerSuggestion>();
+  const savedIds = new Set(customers.map(c => c.id));
   for (const c of customers) {
     byName.set(normalizeName(c.name), { name: c.name, phone: c.phone, address: c.address, customerId: c.id });
   }
   const recent = [...orders].sort((a, b) => (b.orderDate ?? "").localeCompare(a.orderDate ?? ""));
   for (const o of recent) {
+    if (o.customerId && savedIds.has(o.customerId)) continue;
     const key = normalizeName(o.name);
     if (key && !byName.has(key)) byName.set(key, { name: o.name, phone: o.customerPhone, address: o.address });
   }
