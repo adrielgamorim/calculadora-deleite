@@ -17,7 +17,7 @@ Aplicação web para calcular custos e preços de bolos a partir de ingredientes
 - **Cardápio**: lista de preços por tamanho, pronta para imprimir ou salvar em PDF
 - **Visão geral**: métricas, bolos de maior custo, ingredientes e conjuntos mais usados, distribuição por tamanho
 - **Migração de dados**: converte dados antigos para o formato atual, com backup obrigatório (Configurações → Manutenção de dados)
-- **Autenticação Google** com lista de e-mails autorizados
+- **Autenticação Google** com contas autorizadas, garantida pelas regras de segurança do Firestore
 - **PWA**: instalável e funciona offline (cache do Firestore no navegador)
 
 ## 🛠️ Tecnologias
@@ -32,7 +32,7 @@ Aplicação web para calcular custos e preços de bolos a partir de ingredientes
 ## ⚙️ Como rodar
 
 ```bash
-cp .env.example .env   # preencha com os dados do Firebase e os e-mails autorizados
+cp .env.example .env   # preencha com os dados do Firebase
 npm install
 npm run dev
 ```
@@ -50,7 +50,7 @@ npm run dev
 
 - **CI** (`.github/workflows/ci.yml`): lint, typecheck, testes e build em cada PR e push na `main`.
 - **Deploy** (`.github/workflows/deploy.yml`): depois que o CI passa na `main`, publica o `dist/` na branch `gh-pages`. Também pode ser disparado manualmente (Actions → Deploy → Run workflow).
-- Cadastre em **Settings → Secrets and variables → Actions** os secrets: `VITE_API_KEY`, `VITE_MESSAGING_SENDER_ID`, `VITE_APP_ID`, `VITE_MEASUREMENT_ID` e `VITE_WHITELIST`.
+- Cadastre em **Settings → Secrets and variables → Actions** os secrets: `VITE_API_KEY`, `VITE_MESSAGING_SENDER_ID`, `VITE_APP_ID` e `VITE_MEASUREMENT_ID`.
 
 ## 📁 Estrutura do Projeto
 
@@ -71,7 +71,12 @@ src/
 
 ## 🔐 Autenticação
 
-A aplicação usa Google OAuth através do Firebase. O acesso é restrito a e-mails listados na variável de ambiente `VITE_WHITELIST` (separados por vírgula). As regras de segurança do Firestore também devem restringir o acesso a essas contas.
+A aplicação usa Google OAuth através do Firebase. Só acessam os dados as contas com um documento na coleção **`allowedUsers`** do Firestore, cujo id é o e-mail em minúsculas (por exemplo, `allowedUsers/pessoa@gmail.com`), e com o e-mail verificado.
+
+- As **regras de segurança** (`firestore.rules`) garantem isso no servidor; o app só usa a mesma checagem para decidir o que mostrar.
+- Para **autorizar alguém**: no console do Firebase → Firestore → coleção `allowedUsers` → adicionar documento com o e-mail como id (os campos podem ficar vazios). Para remover o acesso, apague o documento. Não é preciso publicar nada.
+- O app não consegue criar nem alterar `allowedUsers`.
+- Testes das regras (precisam de Java): `npm run test:rules`. Publicar: `firebase deploy --only firestore:rules`.
 
 ## 🧮 Cálculo de Preços
 
