@@ -1,17 +1,8 @@
-import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
+import { useState, useEffect, type ReactNode } from 'react';
 import { ThemeProvider as StyledThemeProvider } from 'styled-components';
-import { lightTheme, darkTheme, type Theme } from '@styles/theme';
+import { lightTheme, darkTheme } from '@styles/theme';
 
-type ThemeMode = 'light' | 'dark';
-
-interface ThemeContextType {
-  theme: Theme;
-  themeMode: ThemeMode;
-  toggleTheme: () => void;
-  setThemeMode: (mode: ThemeMode) => void;
-}
-
-const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
+import { ThemeContext, type ThemeMode } from '@contexts/themeContextDefinition';
 
 const THEME_STORAGE_KEY = 'calculadora-deleite-theme';
 
@@ -56,12 +47,4 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       </StyledThemeProvider>
     </ThemeContext.Provider>
   );
-}
-
-export function useTheme() {
-  const context = useContext(ThemeContext);
-  if (!context) {
-    throw new Error('useTheme must be used within ThemeProvider');
-  }
-  return context;
 }

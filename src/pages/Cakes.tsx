@@ -1,12 +1,11 @@
 import type { Cake } from "@models/Cake";
 import { Common } from "@data/Common";
-import { isFrame } from "@data/Frames";
 import { helpers } from "@helpers/helpers";
 import { Button } from "@components/atoms/Button";
 import { Badge } from "@components/atoms/Badge";
 import { Endpoints } from "@data/Endpoints";
 import { useMemo, useState } from "react";
-import { CakeForm, type CakeFormValues } from "@components/CakeForm";
+import { CakeForm } from "@components/CakeForm";
 import { RiMenuUnfold3Line } from "react-icons/ri";
 import { useColumnSort } from "@hooks/useColumnSort";
 import { usePagination } from "@hooks/usePagination";
@@ -22,22 +21,33 @@ import { BundleDetails } from "@components/BundleDetails";
 import { Loading } from "@components/Loading";
 import { queryKeys, useCatalog, useEntityMutations } from "@hooks/useCatalog";
 import { getCakeIssues, hasDuplicateName } from "@domain/catalog";
+import { sizeName } from "@domain/sizes";
 import * as Table from "@components/table";
 import * as Page from "@components/PageLayout.styled";
 
-const SEARCH_FIELDS: (keyof Cake)[] = ['name', 'frame'];
+type CakeRow = Cake & { sizeName: string };
+
+const SEARCH_FIELDS: (keyof CakeRow)[] = ['name', 'sizeName'];
+const convertUnit = (unit: string) => helpers.convertUnitForDisplay(unit);
+
+type FormMode =
+  | { kind: "add" }
+  | { kind: "edit"; cake: Cake }
+  | { kind: "duplicate"; source: Cake };
 
 export function Cakes() {
-  const { cakes, bundles, ingredients, ingredientsById, bundlesById, isLoading, error } = useCatalog();
+  const { cakes, bundles, ingredients, sizes, ingredientsById, bundlesById, sizesById, isLoading, error } = useCatalog();
   const { save, remove, isBusy } = useEntityMutations<Cake>(Endpoints.cakes, queryKeys.cakes);
-  const [selectedIngredientIds, setSelectedIngredientIds] = useState<string[]>([]);
-  const [selectedBundleIds, setSelectedBundleIds] = useState<string[]>([]);
-  const [ingredientQuantities, setIngredientQuantities] = useState<Map<string, number>>(new Map());
-  const [bundleIngredientQuantities, setBundleIngredientQuantities] = useState<Map<string, Map<string, number>>>(new Map());
+  const [formMode, setFormMode] = useState<FormMode>({ kind: "add" });
+  const [formKey, setFormKey] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [editingItem, setEditingItem] = useState<Cake | null>(null);
-  const { searchTerm, setSearchTerm, filteredData } = useSearch(cakes, SEARCH_FIELDS);
-  const { data, sortColumn, sortDirection, handleSort } = useColumnSort<Cake>(filteredData);
+
+  const rows: CakeRow[] = useMemo(
+    () => cakes.map(cake => ({ ...cake, sizeName: sizeName(cake.frame, sizesById) })),
+    [cakes, sizesById]
+  );
+  const { searchTerm, setSearchTerm, filteredData } = useSearch(rows, SEARCH_FIELDS);
+  const { data, sortColumn, sortDirection, handleSort } = useColumnSort<CakeRow>(filteredData);
   const {
     paginatedData,
     currentPage,
@@ -58,93 +68,41 @@ export function Cakes() {
     [cakes, ingredientsById, bundlesById]
   );
 
-  function resetFormState(): void {
-    setEditingItem(null);
-    setSelectedIngredientIds([]);
-    setSelectedBundleIds([]);
-    setIngredientQuantities(new Map());
-    setBundleIngredientQuantities(new Map());
-  }
-
-  function openAddModal(): void {
-    resetFormState();
+  function openForm(mode: FormMode): void {
+    setFormMode(mode);
+    setFormKey(k => k + 1); // remount the form with fresh state
     formModal.open();
   }
 
-  function openEditModal(cake: Cake): void {
-    setEditingItem(cake);
+  const editingId = formMode.kind === "edit" ? formMode.cake.id : null;
+  const initialValues =
+    formMode.kind === "edit" ? formMode.cake
+    : formMode.kind === "duplicate" ? { ...formMode.source, id: undefined, name: `${formMode.source.name} (cópia)` }
+    : null;
 
-    // Ignore references to deleted ingredients/bundles
-    const directIngredients = (cake.ingredients ?? []).filter(i => ingredientsById.has(i.ingredientId));
-    const cakeBundles = (cake.bundles ?? []).filter(b => bundlesById.has(b.id));
-
-    setSelectedIngredientIds(directIngredients.map(i => i.ingredientId));
-    setIngredientQuantities(new Map(directIngredients.map(i => [i.ingredientId, i.quantity])));
-    setSelectedBundleIds(cakeBundles.map(b => b.id));
-    // Effective quantities: recipe with this cake's overrides applied
-    setBundleIngredientQuantities(new Map(
-      cakeBundles.map(b => {
-        const overrides = new Map(b.quantityOverrides.map(o => [o.ingredientId, o.quantity]));
-        const recipe = bundlesById.get(b.id)!.ingredients;
-        return [b.id, new Map(recipe.map(i => [i.ingredientId, overrides.get(i.ingredientId) ?? i.quantity]))];
-      })
-    ));
-    formModal.open();
-  }
-
-  function closeFormModal(): void {
-    resetFormState();
-    formModal.close();
-  }
-
-  async function handleSubmit({ name, frame }: CakeFormValues): Promise<void> {
-    const trimmedName = name.trim();
-
-    if (!trimmedName) {
+  async function handleSubmit(cakeData: Cake): Promise<void> {
+    if (!cakeData.name) {
       toast.error("Por favor, preencha o campo Nome.");
       return;
     }
 
-    if (!isFrame(frame)) {
+    if (!sizesById.has(cakeData.frame)) {
       toast.error("Por favor, selecione o tamanho do Bolo.");
       return;
     }
 
-    if (selectedIngredientIds.length + selectedBundleIds.length === 0) {
+    if ((cakeData.ingredients?.length ?? 0) + (cakeData.bundles?.length ?? 0) === 0) {
       toast.error("Por favor, selecione pelo menos um ingrediente ou conjunto.");
       return;
     }
 
-    if (hasDuplicateName(cakes, trimmedName, editingItem?.id, c => c.frame === frame)) {
+    if (hasDuplicateName(cakes, cakeData.name, editingId, c => c.frame === cakeData.frame)) {
       toast.error("Já existe um bolo com este nome neste tamanho.");
       return;
     }
 
-    // Only quantities that differ from the bundle's recipe are stored (overrides)
-    const cakeBundles = selectedBundleIds.map(bundleId => {
-      const recipe = bundlesById.get(bundleId)?.ingredients ?? [];
-      const quantities = bundleIngredientQuantities.get(bundleId);
-      return {
-        id: bundleId,
-        quantityOverrides: recipe.flatMap(item => {
-          const quantity = quantities?.get(item.ingredientId) ?? item.quantity;
-          return quantity !== item.quantity ? [{ ingredientId: item.ingredientId, quantity }] : [];
-        })
-      };
-    });
-
-    const cakeData: Cake = {
-      name: trimmedName,
-      frame,
-      ingredients: selectedIngredientIds.map(ingredientId => ({
-        ingredientId,
-        quantity: ingredientQuantities.get(ingredientId) ?? 0
-      })),
-      bundles: cakeBundles
-    };
-
     // Extra ingredients need a quantity; bundle quantities may be 0 (= not used in this cake)
-    const missing = cakeData.ingredients!
+    const missing = (cakeData.ingredients ?? [])
       .filter(i => !(i.quantity > 0))
       .map(i => ingredientsById.get(i.ingredientId)?.name);
     if (missing.length > 0) {
@@ -153,9 +111,9 @@ export function Cakes() {
     }
 
     try {
-      await save.mutateAsync({ id: editingItem?.id, data: cakeData });
-      toast.success(editingItem ? "Bolo atualizado com sucesso!" : "Bolo adicionado com sucesso!");
-      closeFormModal();
+      await save.mutateAsync({ id: editingId, data: cakeData });
+      toast.success(editingId ? "Bolo atualizado com sucesso!" : "Bolo adicionado com sucesso!");
+      formModal.close();
     } catch (err) {
       console.error(err);
       toast.error("Erro ao salvar o bolo. Tente novamente.");
@@ -179,16 +137,6 @@ export function Cakes() {
       confirmDelete.close();
       setSelectedId(null);
     }
-  }
-
-  function getIngredientOptionsForSelect(): { value: string; label: string }[] {
-    return helpers.getIngredientOptionsForSelect(ingredients);
-  }
-
-  function getBundleOptionsForSelect(): { value: string; label: string }[] {
-    return bundles
-      .map(bundle => ({ value: bundle.id!, label: bundle.name }))
-      .sort((a, b) => a.label.localeCompare(b.label));
   }
 
   function renderTable() {
@@ -220,11 +168,7 @@ export function Cakes() {
               );
             }
           },
-          {
-            key: 'frame',
-            label: 'Tamanho',
-            render: (cake) => helpers.getFrameName(cake.frame)
-          },
+          { key: 'sizeName', label: 'Tamanho' },
           {
             key: 'hydratedBundles',
             label: 'Conjuntos',
@@ -237,7 +181,7 @@ export function Cakes() {
                       key={hydrated.id}
                       bundleName={hydrated.bundle.name}
                       ingredients={hydrated.hydratedQuantities || []}
-                      convertUnitForDisplay={helpers.convertUnitForDisplay}
+                      convertUnitForDisplay={convertUnit}
                     />
                   ))
                 ) : (
@@ -248,14 +192,14 @@ export function Cakes() {
           },
           {
             key: 'hydratedIngredients',
-            label: 'Ingredientes',
+            label: 'Ingredientes extras',
             sortable: false,
             render: (cake) => (
               <>
                 {cake.hydratedIngredients && cake.hydratedIngredients.length > 0 ? (
                   cake.hydratedIngredients.map((hydrated, index) => (
                     <span key={hydrated.ingredientId}>
-                      {hydrated.ingredient.name} ({hydrated.quantity}{helpers.convertUnitForDisplay(hydrated.ingredient.unit)})
+                      {hydrated.ingredient.name} ({hydrated.quantity}{convertUnit(hydrated.ingredient.unit)})
                       {index < cake.hydratedIngredients!.length - 1 && Common.tableItemSeparator}
                     </span>
                   ))
@@ -271,7 +215,8 @@ export function Cakes() {
         onSort={handleSort}
         renderActions={(cake) => (
           <Actions
-            handleEdit={() => openEditModal(cake)}
+            handleEdit={() => openForm({ kind: "edit", cake })}
+            handleDuplicate={() => openForm({ kind: "duplicate", source: cake })}
             handleDelete={() => handleDelCake(cake.id!)}
           />
         )}
@@ -289,6 +234,8 @@ export function Cakes() {
     );
   }
 
+  const title = formMode.kind === "edit" ? "Editar Bolo" : formMode.kind === "duplicate" ? "Duplicar Bolo" : "Adicionar Bolo";
+
   return (
     <Page.PageContainer>
       <Page.PageHeader>
@@ -301,7 +248,7 @@ export function Cakes() {
             placeholder="Buscar por nome ou tamanho."
           />
 
-          <Button onClick={openAddModal} variant="primary">
+          <Button onClick={() => openForm({ kind: "add" })} variant="primary">
             <RiMenuUnfold3Line size={20} />
             Adicionar Bolo
           </Button>
@@ -310,38 +257,27 @@ export function Cakes() {
 
       <Modal
         isOpen={formModal.isOpen}
-        onClose={closeFormModal}
-        title={editingItem ? "Editar Bolo" : "Adicionar Bolo"}
+        onClose={formModal.close}
+        title={title}
         size="small"
         footer={
           <FormActions noDivider>
-            <Button type="button" variant="secondary" onClick={closeFormModal}>
+            <Button type="button" variant="secondary" onClick={formModal.close}>
               Cancelar
             </Button>
             <Button type="submit" form="cake-form" variant="primary" disabled={isBusy}>
-              {editingItem ? "Salvar Alterações" : "Adicionar Bolo"}
+              {formMode.kind === "edit" ? "Salvar Alterações" : formMode.kind === "duplicate" ? "Salvar cópia" : "Adicionar Bolo"}
             </Button>
           </FormActions>
         }
       >
         <CakeForm
-          initialValues={editingItem || undefined}
-          onSubmit={handleSubmit}
-          onCancel={closeFormModal}
-          isEditing={!!editingItem}
-          getIngredientOptionsForSelect={getIngredientOptionsForSelect}
-          getBundleOptionsForSelect={getBundleOptionsForSelect}
+          key={formKey}
+          initialValues={initialValues}
           ingredients={ingredients}
           bundles={bundles}
-          selectedIngredientIds={selectedIngredientIds}
-          setSelectedIngredientIds={setSelectedIngredientIds}
-          selectedBundleIds={selectedBundleIds}
-          setSelectedBundleIds={setSelectedBundleIds}
-          ingredientQuantities={ingredientQuantities}
-          setIngredientQuantities={setIngredientQuantities}
-          bundleIngredientQuantities={bundleIngredientQuantities}
-          setBundleIngredientQuantities={setBundleIngredientQuantities}
-          hideActions
+          sizes={sizes}
+          onSubmit={handleSubmit}
         />
       </Modal>
 

@@ -2,7 +2,10 @@ import type { Bundle } from "@models/Bundle";
 import type { Cake } from "@models/Cake";
 import { isUnit, type Ingredient } from "@models/Ingredient";
 import { Endpoints } from "@data/Endpoints";
-import { isFrame } from "@data/Frames";
+import type { Config } from "@models/Config";
+import type { Size } from "@models/Size";
+import { legacySizes, normalizeSize, serializeSize } from "@domain/sizes";
+import { DEFAULT_CONFIG } from "@domain/pricing";
 import {
   hydrateBundles,
   hydrateCakes,
@@ -27,6 +30,8 @@ import { calculateCakeBaseCost, calculateIngredientCost } from "@domain/pricing"
  * - Legacy bundles get a base recipe: for each ingredient, the quantity used most often
  *   by the cakes (ties → first cake in the list).
  * - Cakes keep only the quantities that differ from the recipe (`quantityOverrides`).
+ * - Sizes: when none are stored, the three legacy frames (15/25/35, packaging from the
+ *   config) are created with ids "frame15"/"frame25"/"frame35", matching `cake.frame`.
  *
  * Every document is rewritten as a whole (set without merge), dropping legacy fields.
  */
@@ -37,6 +42,9 @@ export interface RawData {
   ingredients: Ingredient[];
   bundles: Bundle[];
   cakes: Cake[];
+  /** Stored sizes; when empty, the three legacy frames are created from `config` */
+  sizes?: Size[];
+  config?: Config | null;
 }
 
 export interface MigrationUpdate {
@@ -72,7 +80,6 @@ export function stableStringify(value: unknown): string {
 }
 
 function withoutId(raw: object): Raw {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { id, ...rest } = raw as Raw;
   return rest;
 }
@@ -109,9 +116,22 @@ export function planMigration(raw: RawData): MigrationPlan {
 
   const push = (collection: string, rawDoc: { id?: string; name?: string }, data: Raw) => {
     if (rawDoc.id && stableStringify(withoutId(rawDoc)) !== stableStringify(data)) {
-      updates.push({ collection, id: rawDoc.id, name: String(data.name ?? rawDoc.name ?? rawDoc.id), data });
+      const name = typeof data.name === "string" ? data.name : rawDoc.name ?? rawDoc.id;
+      updates.push({ collection, id: rawDoc.id, name, data });
     }
   };
+
+  // Sizes
+  let sizes = (raw.sizes ?? []).map(normalizeSize);
+  if (sizes.length === 0) {
+    sizes = legacySizes(raw.config ?? DEFAULT_CONFIG);
+    for (const size of sizes) {
+      updates.push({ collection: Endpoints.sizes, id: size.id!, name: size.name, data: serializeSize(size) });
+    }
+  } else {
+    (raw.sizes ?? []).forEach((rawSize, i) => push(Endpoints.sizes, rawSize, serializeSize(sizes[i])));
+  }
+  const sizeIds = new Set(sizes.map(s => s.id));
 
   // Ingredients
   const ingredients = raw.ingredients.map(normalizeIngredient);
@@ -141,7 +161,7 @@ export function planMigration(raw: RawData): MigrationPlan {
   const bundles = raw.bundles.map(rawBundle => {
     const bundle = normalizeBundle(rawBundle);
     if (isLegacyBundle(rawBundle)) {
-      const byIngredient = usedQuantities.get(bundle.id!) ?? new Map();
+      const byIngredient = usedQuantities.get(bundle.id!) ?? new Map<string, number[]>();
       bundle.ingredients = bundle.ingredients.map(item => ({
         ingredientId: item.ingredientId,
         quantity: mostCommon(byIngredient.get(item.ingredientId) ?? []) ?? 0,
@@ -162,7 +182,7 @@ export function planMigration(raw: RawData): MigrationPlan {
   // Cakes: keep only quantities that differ from the recipe
   const cakes = raw.cakes.map(rawCake => {
     const cake = normalizeCake(rawCake);
-    if (!isFrame(cake.frame)) warnings.push(`Bolo ${cake.name}: tamanho inválido (${String(cake.frame)}).`);
+    if (!sizeIds.has(cake.frame)) warnings.push(`Bolo ${cake.name}: tamanho inválido (${String(cake.frame)}).`);
 
     cake.bundles = (cake.bundles ?? []).flatMap(cakeBundle => {
       const bundle = bundlesById.get(cakeBundle.id);

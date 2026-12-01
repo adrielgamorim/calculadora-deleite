@@ -1,5 +1,4 @@
 import type { Ingredient } from "@models/Ingredient";
-import { Frames } from "@data/Frames";
 import { calculateIngredientCost, formatPrice, roundUpToCents } from "@domain/pricing";
 
 export const helpers = {
@@ -31,22 +30,19 @@ export const helpers = {
     return calculateIngredientCost(ingredient, usedQuantity);
   },
 
-  getFrameName(frame: Frames): string {
-    switch (frame) {
-      case Frames.frame15:
-        return "15cm";
-      case Frames.frame25:
-        return "25cm";
-      case Frames.frame35:
-        return "35cm";
-      default:
-        return "Desconhecido";
-    }
-  },
-
   getIngredientOptionsForSelect(ingredients: Ingredient[]): { value: string; label: string }[] {
     return ingredients
       .map(ingredient => ({ value: ingredient.id!, label: ingredient.name }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-  }
+      .sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
+  },
+
+  /** Triggers a browser download of a text file. */
+  downloadTextFile(fileName: string, content: string, mimeType: string): void {
+    const url = URL.createObjectURL(new Blob([content], { type: mimeType }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    link.click();
+    URL.revokeObjectURL(url);
+  },
 };

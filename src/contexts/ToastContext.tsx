@@ -1,14 +1,8 @@
-import { createContext, useMemo, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { useToast } from "@hooks/useToast";
 import { ToastContainer } from "@components/ToastContainer";
 
-interface ToastContextType {
-  success: (message: string) => void;
-  error: (message: string) => void;
-  info: (message: string) => void;
-}
-
-export const ToastContext = createContext<ToastContextType | undefined>(undefined);
+import { ToastContext, type ToastContextType } from "@contexts/toastContextDefinition";
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const toast = useToast();

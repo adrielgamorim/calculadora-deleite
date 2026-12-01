@@ -4,11 +4,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { Bundle } from "@models/Bundle";
 import type { Cake } from "@models/Cake";
 import type { Ingredient } from "@models/Ingredient";
+import type { Size } from "@models/Size";
+import type { Config } from "@models/Config";
 import { Endpoints } from "@data/Endpoints";
 import { getDocuments, replaceDocuments } from "@requests/requests";
 import { planMigration, type MigrationPlan, type RawData } from "@domain/migration";
 import { formatPrice } from "@domain/pricing";
 import { useToastContext } from "@hooks/useToastContext";
+import { helpers } from "@helpers/helpers";
 import { Button } from "@components/atoms/Button";
 import { HelperText } from "@components/form/FormText";
 
@@ -52,12 +55,14 @@ export function DataMigration() {
   async function check() {
     setBusy(true);
     try {
-      const [ingredients, bundles, cakes] = await Promise.all([
+      const [ingredients, bundles, cakes, sizes, configs] = await Promise.all([
         getDocuments<Ingredient>(Endpoints.ingredients),
         getDocuments<Bundle>(Endpoints.bundles),
         getDocuments<Cake>(Endpoints.cakes),
+        getDocuments<Size>(Endpoints.sizes),
+        getDocuments<Config>(Endpoints.config),
       ]);
-      const data = { ingredients, bundles, cakes };
+      const data = { ingredients, bundles, cakes, sizes, config: configs[0] ?? null };
       setRaw(data);
       setPlan(planMigration(data));
       setBackupDone(false);
@@ -73,12 +78,7 @@ export function DataMigration() {
   function downloadBackup() {
     if (!raw) return;
     const json = JSON.stringify({ exportedAt: new Date().toISOString(), ...raw }, null, 2);
-    const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `backup-calculadora-deleite-${new Date().toISOString().slice(0, 10)}.json`;
-    link.click();
-    URL.revokeObjectURL(url);
+    helpers.downloadTextFile(`backup-calculadora-deleite-${new Date().toISOString().slice(0, 10)}.json`, json, "application/json");
     setBackupDone(true);
   }
 
@@ -104,7 +104,8 @@ export function DataMigration() {
       <strong>Manutenção de dados</strong>
       <HelperText>
         Converte os dados antigos para o formato atual: cada conjunto passa a ter a receita-base
-        (quantidade mais usada pelos bolos) e cada bolo guarda só as quantidades ajustadas.
+        (quantidade mais usada pelos bolos), cada bolo guarda só as quantidades ajustadas e os
+        aros 15/25/35 viram tamanhos cadastrados (com as embalagens atuais).
       </HelperText>
 
       <Actions>
@@ -121,7 +122,7 @@ export function DataMigration() {
         <>
           <HelperText>
             {plan.updates.length} documento(s) para atualizar: {count(Endpoints.ingredients)} ingrediente(s),{" "}
-            {count(Endpoints.bundles)} conjunto(s), {count(Endpoints.cakes)} bolo(s).
+            {count(Endpoints.bundles)} conjunto(s), {count(Endpoints.cakes)} bolo(s), {count(Endpoints.sizes)} tamanho(s).
           </HelperText>
 
           {plan.costChanges.length > 0 ? (

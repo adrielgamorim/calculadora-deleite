@@ -1,5 +1,5 @@
 import { useContext } from "react";
-import { ToastContext } from "@contexts/ToastContext";
+import { ToastContext } from "@contexts/toastContextDefinition";
 
 export function useToastContext() {
   const context = useContext(ToastContext);

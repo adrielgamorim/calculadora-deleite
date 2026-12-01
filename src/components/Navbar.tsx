@@ -69,6 +69,14 @@ export function Navbar() {
           Bolos
         </Button>
       </Link>
+      <Link to="/tamanhos">
+        <Button
+          variant="ghost"
+          className={location.pathname === "/tamanhos" ? "active" : ""}
+        >
+          Tamanhos
+        </Button>
+      </Link>
       
 
       <S.NavActions>

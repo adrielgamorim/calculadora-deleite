@@ -20,13 +20,29 @@ import { useToastContext } from "@hooks/useToastContext";
 import { FormActions } from "@components/form/FormActions";
 import * as Table from "@components/table";
 import * as Page from "@components/PageLayout.styled";
+import styled from "styled-components";
+import { Badge } from "@components/atoms/Badge";
+import { FormGroup } from "@components/form/FormGroup";
+import { Label } from "@components/form/Label";
+import { applyPriceChange, describeAge, formatDate, isPriceStale } from "@domain/priceHistory";
+
+const HistoryList = styled.ul`
+  margin: 0;
+  padding-left: ${props => props.theme.spacing.lg};
+  max-height: 140px;
+  overflow-y: auto;
+  font-size: ${props => props.theme.typography.fontSize.sm};
+`;
+
+const SEARCH_FIELDS: (keyof Ingredient)[] = ['name', 'unit'];
 
 export function Ingredients() {
-  const { ingredients, bundles, cakes, isLoading, error } = useCatalog();
+  const { ingredients, bundles, cakes, config, isLoading, error } = useCatalog();
+  const staleDays = config.priceStaleDays ?? 90;
   const { save, remove, isBusy } = useEntityMutations<Ingredient>(Endpoints.ingredients, queryKeys.ingredients);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editingItem, setEditingItem] = useState<Ingredient | null>(null);
-  const { searchTerm, setSearchTerm, filteredData } = useSearch(ingredients, ['name', 'unit']);
+  const { searchTerm, setSearchTerm, filteredData } = useSearch(ingredients, SEARCH_FIELDS);
   const {data, sortColumn, sortDirection, handleSort} = useColumnSort<Ingredient>(filteredData);
   const {
     paginatedData,
@@ -83,7 +99,9 @@ export function Ingredients() {
     }
 
     try {
-      await save.mutateAsync({ id: editingItem?.id, data: parsedIngredient });
+      // Stamps the date and keeps the previous price in the history when it changes
+      const toSave = applyPriceChange(editingItem, parsedIngredient);
+      await save.mutateAsync({ id: editingItem?.id, data: toSave });
       toast.success(editingItem ? "Ingrediente atualizado com sucesso!" : "Ingrediente adicionado com sucesso!");
       closeFormModal();
     } catch (err) {
@@ -92,7 +110,7 @@ export function Ingredients() {
     }
   }
 
-  async function handleDelIngredient(id: string): Promise<void> {
+  function handleDelIngredient(id: string): void {
     if (isIngredientUsedInBundles(id, bundles)) {
       toast.error("Este ingrediente está sendo usado em um conjunto e não pode ser removido.");
       return;
@@ -124,15 +142,15 @@ export function Ingredients() {
     <Page.PageContainer>
       <Page.PageHeader>
         <Page.PageTitle>Ingredientes</Page.PageTitle>
-        
+
         <Page.PageActions>
-          <SearchBar 
-            value={searchTerm} 
+          <SearchBar
+            value={searchTerm}
             onChange={setSearchTerm}
             placeholder="Buscar por nome ou unidade."
           />
-          
-          <Button 
+
+          <Button
             onClick={openAddModal}
             variant="primary"
           >
@@ -153,15 +171,32 @@ export function Ingredients() {
           data={paginatedData}
           columns={[
             { key: 'name', label: 'Nome' },
-            { 
-              key: 'price', 
+            {
+              key: 'price',
               label: 'Preço',
               render: (item) => `R$ ${helpers.humanizePrice(item.price)}`
             },
-            { 
-              key: 'quantity', 
+            {
+              key: 'quantity',
               label: 'Quantidade',
-              render: (item) => `${item.quantity}${helpers.convertUnitForDisplay(item.unit)}`
+              render: (item) => `${item.quantity}${item.unit}`
+            },
+            {
+              key: 'priceUpdatedAt',
+              label: 'Preço atualizado',
+              render: (item) => (
+                <>
+                  <span title={formatDate(item.priceUpdatedAt)}>{describeAge(item.priceUpdatedAt)}</span>
+                  {isPriceStale(item, staleDays) && (
+                    <>
+                      {" "}
+                      <Badge variant="warning" size="small" title={`Preço sem atualização há mais de ${staleDays} dias (ou sem data)`}>
+                        Desatualizado
+                      </Badge>
+                    </>
+                  )}
+                </>
+              )
             },
           ]}
           sortColumn={sortColumn}
@@ -186,8 +221,8 @@ export function Ingredients() {
         />
       )}
 
-      <Modal 
-        isOpen={formModal.isOpen} 
+      <Modal
+        isOpen={formModal.isOpen}
         onClose={closeFormModal}
         title={editingItem ? "Editar Ingrediente" : "Adicionar Ingrediente"}
         size="small"
@@ -209,6 +244,18 @@ export function Ingredients() {
           isEditing={!!editingItem}
           hideActions
         />
+        {editingItem && (editingItem.priceHistory?.length ?? 0) > 0 && (
+          <FormGroup>
+            <Label>Histórico de preços</Label>
+            <HistoryList>
+              {editingItem.priceHistory!.map((h, i) => (
+                <li key={i}>
+                  {formatDate(h.date)}: R$ {helpers.humanizePrice(h.price)} por {h.quantity}{editingItem.unit}
+                </li>
+              ))}
+            </HistoryList>
+          </FormGroup>
+        )}
       </Modal>
 
       <ConfirmDialog

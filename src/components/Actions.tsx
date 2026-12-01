@@ -6,10 +6,11 @@ import * as S from "./Actions.styled";
 type ActionProps = {
     handleEdit?: () => void | Promise<void>;
     handleDelete?: () => void | Promise<void>;
+    handleDuplicate?: () => void;
     itemName?: string;
 };
 
-export function Actions({ handleEdit, handleDelete, itemName }: ActionProps) {
+export function Actions({ handleEdit, handleDelete, handleDuplicate, itemName }: ActionProps) {
     const [isOpen, setIsOpen] = useState(false);
     const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -32,8 +33,9 @@ export function Actions({ handleEdit, handleDelete, itemName }: ActionProps) {
             <ActionsDialog
                 isOpen={isOpen}
                 onClose={closeDialog}
-                onEdit={handleEdit || (() => {})}
-                onDelete={handleDelete || (() => {})}
+                onEdit={() => void handleEdit?.()}
+                onDelete={() => void handleDelete?.()}
+                onDuplicate={handleDuplicate}
                 itemName={itemName}
                 anchorEl={buttonRef.current}
             />

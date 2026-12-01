@@ -2,12 +2,8 @@ import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import react from '@vitejs/plugin-react'
 import * as path from 'path'
-import dotenv from 'dotenv';
 
-// Load environment variables from .env file
-dotenv.config();
-
-  // https://vite.dev/config/
+// https://vite.dev/config/
 export default defineConfig({
   base: '/calculadora-deleite/',
   resolve: {
@@ -31,25 +27,28 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['logo.png'],
+      includeAssets: ['logo.png', 'apple-touch-icon.png'],
       manifest: {
-        short_name: 'Calculadora Deleite',
+        id: '/calculadora-deleite/',
+        short_name: 'Deleite',
         name: 'Calculadora Deleite',
-        start_url: 'index.html',
+        description: 'Cálculo de custos e preços de bolos',
+        lang: 'pt-BR',
+        start_url: '/calculadora-deleite/',
+        scope: '/calculadora-deleite/',
         display: 'standalone',
-        theme_color: 'transparent',
-        background_color: 'transparent',
+        theme_color: '#844830',
+        background_color: '#F0E8DC',
         icons: [
-          {
-            src: 'logo.png',
-            sizes: 'any',
-            type: 'image/svg+xml',
-          }
-        ]
+          { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
       },
       workbox: {
         cleanupOutdatedCaches: true,
-        navigateFallback: '/',
+        // SPA fallback (HashRouter) must point to the real file under the base path
+        navigateFallback: 'index.html',
         globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
       },
     })

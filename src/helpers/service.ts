@@ -22,6 +22,8 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 // Persistent IndexedDB cache: fewer billed reads and real offline support for the PWA
 export const db = initializeFirestore(app, {
+  // Optional fields (prepMinutes, priceHistory...) may be undefined: omit instead of failing
+  ignoreUndefinedProperties: true,
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
 });
 export const auth = getAuth(app);

@@ -2,14 +2,19 @@ import { describe, expect, it } from "vitest";
 import type { Cake } from "@models/Cake";
 import type { Config } from "@models/Config";
 import type { Ingredient } from "@models/Ingredient";
+import type { Size } from "@models/Size";
 import { Frames } from "@data/Frames";
+import { legacySizes } from "@domain/sizes";
 import {
   DEFAULT_CONFIG,
   applyMarketplaceFee,
   applyMarkup,
   calculateCakeBaseCost,
+  calculateCakeCost,
   calculateCakePrices,
   calculateIngredientCost,
+  markupMultiplier,
+  validateSize,
   formatPrice,
   roundSellingPrice,
   roundUpToCents,
@@ -32,7 +37,9 @@ const config: Config = {
   roundingStrategy: "none",
 };
 
-function makeCake(frame: Frames = Frames.frame15): Cake {
+const [size15, size25, size35] = legacySizes(config);
+
+function makeCake(frame: string = Frames.frame15): Cake {
   return {
     name: "Bolo de chocolate",
     frame,
@@ -165,15 +172,62 @@ describe("validateConfig", () => {
     expect(validateConfig({ ...config, conversionRate: 150 })).toHaveLength(1);
     expect(validateConfig({ ...config, ifoodTax: 100 })).toHaveLength(1);
     expect(validateConfig({ ...config, ifoodTax: -1 })).toHaveLength(1);
-    expect(validateConfig({ ...config, frame25PackagingPrice: -2 })).toHaveLength(1);
     expect(validateConfig({ ...config, slicePackagingPrice: NaN })).toHaveLength(1);
+    expect(validateConfig({ ...config, laborCostPerHour: -1 })).toHaveLength(1);
+    expect(validateConfig({ ...config, wastePercentage: NaN })).toHaveLength(1);
+    expect(validateConfig({ ...config, priceStaleDays: 0 })).toHaveLength(1);
+  });
+
+  it("accepts legacy configs without the optional fields", () => {
+    const legacy: Config = { ...config };
+    delete legacy.laborCostPerHour;
+    delete legacy.priceStaleDays;
+    expect(validateConfig(legacy)).toEqual([]);
+  });
+});
+
+describe("validateSize / markupMultiplier", () => {
+  it("validates sizes", () => {
+    expect(validateSize({ name: "Aro 20", slices: 10, packagingPrice: 6 })).toEqual([]);
+    expect(validateSize({ name: " ", slices: 0, packagingPrice: -1 })).toHaveLength(3);
+    expect(validateSize({ name: "Pote", slices: 1.5, packagingPrice: 0 })).toHaveLength(1);
+  });
+
+  it("converts the cost percentage to a multiplier", () => {
+    expect(markupMultiplier(100 / 3)).toBeCloseTo(3);
+    expect(markupMultiplier(40)).toBeCloseTo(2.5);
+    expect(markupMultiplier(0)).toBe(0);
+  });
+});
+
+describe("calculateCakeCost (indirect costs)", () => {
+  it("adds waste, overhead and labor to the ingredient cost", () => {
+    const cost = calculateCakeCost(
+      { ...makeCake(), prepMinutes: 90 },
+      { ...config, wastePercentage: 5, overheadPercentage: 10, laborCostPerHour: 20 }
+    );
+    expect(cost.ingredients).toBeCloseTo(18);
+    expect(cost.waste).toBeCloseTo(0.9);
+    expect(cost.overhead).toBeCloseTo(1.8);
+    expect(cost.labor).toBeCloseTo(30);
+    expect(cost.total).toBeCloseTo(50.7);
+  });
+
+  it("is a no-op with default/legacy config (prices do not change)", () => {
+    const legacy: Config = { ...config };
+    delete legacy.laborCostPerHour;
+    delete legacy.overheadPercentage;
+    delete legacy.wastePercentage;
+    expect(calculateCakeCost({ ...makeCake(), prepMinutes: 60 }, legacy).total).toBeCloseTo(18);
   });
 });
 
 describe("calculateCakePrices", () => {
   it("computes the full pipeline for a whole cake and a slice", () => {
-    const p = calculateCakePrices(makeCake(Frames.frame15), config);
+    const p = calculateCakePrices(makeCake(Frames.frame15), config, size15);
 
+    expect(p.ingredientsCost).toBeCloseTo(18);
+    expect(p.indirectCost).toBe(0);
     expect(p.base).toBeCloseTo(18);
     expect(p.baseWithPackaging).toBeCloseTo(23);
     expect(p.baseSlice).toBeCloseTo(18 / 8);
@@ -191,20 +245,40 @@ describe("calculateCakePrices", () => {
     // iFood 20%: 50 / 0.8 = 62.5; 7.125 / 0.8 = 8.90625 → 8.91
     expect(p.ifoodSellingBasePrice).toBe(62.5);
     expect(p.ifoodSellingSlicePrice).toBe(8.91);
+
+    // profit = selling − (cost + packaging); iFood keeps 80% of its price
+    expect(p.profitBase).toBeCloseTo(50 - 23);
+    expect(p.profitSlice).toBeCloseTo(7.13 - (2.25 + 1.5));
+    expect(p.ifoodProfitBase).toBeCloseTo(62.5 * 0.8 - 23);
+    expect(p.ifoodProfitSlice).toBeCloseTo(8.91 * 0.8 - 3.75);
+  });
+
+  it("applies markup over the total cost, including indirect costs", () => {
+    const p = calculateCakePrices({ ...makeCake(), prepMinutes: 60 }, { ...config, laborCostPerHour: 12 }, size15);
+    // (18 + 12) / 0.40 = 75 → + 5 packaging
+    expect(p.indirectCost).toBeCloseTo(12);
+    expect(p.sellingBasePrice).toBe(80);
+  });
+
+  it("uses any registered size", () => {
+    const pote: Size = { id: "pote", name: "Bolo de pote", slices: 1, packagingPrice: 2 };
+    const p = calculateCakePrices(makeCake("pote"), config, pote);
+    expect(p.convertedWithPackaging).toBeCloseTo(47);
+    expect(p.baseSlice).toBeCloseTo(18);
   });
 
   it("uses the packaging and slice count of each frame", () => {
-    const p25 = calculateCakePrices(makeCake(Frames.frame25), config);
+    const p25 = calculateCakePrices(makeCake(Frames.frame25), config, size25);
     expect(p25.convertedWithPackaging).toBeCloseTo(45 + 8);
     expect(p25.baseSlice).toBeCloseTo(18 / 12);
 
-    const p35 = calculateCakePrices(makeCake(Frames.frame35), config);
+    const p35 = calculateCakePrices(makeCake(Frames.frame35), config, size35);
     expect(p35.convertedWithPackaging).toBeCloseTo(45 + 12);
     expect(p35.baseSlice).toBeCloseTo(18 / 16);
   });
 
   it("applies the rounding strategy to selling and iFood prices", () => {
-    const p = calculateCakePrices(makeCake(), { ...config, roundingStrategy: "to_90" });
+    const p = calculateCakePrices(makeCake(), { ...config, roundingStrategy: "to_90" }, size15);
     expect(p.sellingBasePrice).toBe(50.9);
     expect(p.sellingSlicePrice).toBe(7.9);
     expect(p.ifoodSellingBasePrice).toBe(62.9);
@@ -212,7 +286,7 @@ describe("calculateCakePrices", () => {
     expect(p.ifoodSellingSlicePrice).toBe(9.9);
   });
 
-  it("throws on an unknown frame instead of silently ignoring packaging", () => {
-    expect(() => calculateCakePrices({ ...makeCake(), frame: "frame99" as Frames }, config)).toThrow();
+  it("throws on an invalid size instead of dividing by zero", () => {
+    expect(() => calculateCakePrices(makeCake(), config, { ...size15, slices: 0 })).toThrow();
   });
 });

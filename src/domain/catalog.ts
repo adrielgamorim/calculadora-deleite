@@ -29,7 +29,8 @@ export function extractId(value: unknown): string | null {
 }
 
 export function toNumber(value: unknown): number {
-  const n = typeof value === "number" ? value : parseFloat(String(value ?? "").replace(",", "."));
+  if (typeof value === "number") return Number.isFinite(value) ? value : 0;
+  const n = typeof value === "string" ? parseFloat(value.replace(",", ".")) : NaN;
   return Number.isFinite(n) ? n : 0;
 }
 
@@ -47,10 +48,14 @@ export function normalizeQuantities(list: unknown): CakeIngredient[] {
 export function normalizeIngredient(raw: Ingredient): Ingredient {
   return {
     id: raw.id,
-    name: String(raw.name ?? "").trim(),
+    name: typeof raw.name === "string" ? raw.name.trim() : "",
     price: toNumber(raw.price),
     quantity: toNumber(raw.quantity),
     unit: raw.unit,
+    priceUpdatedAt: typeof raw.priceUpdatedAt === "string" ? raw.priceUpdatedAt : undefined,
+    priceHistory: Array.isArray(raw.priceHistory)
+      ? raw.priceHistory.map(h => ({ price: toNumber(h?.price), quantity: toNumber(h?.quantity), date: String(h?.date ?? "") }))
+      : undefined,
   };
 }
 
@@ -78,7 +83,7 @@ export function normalizeBundle(raw: Bundle): Bundle {
         return [{ ingredientId, quantity: isCurrent ? toNumber((item as Raw).quantity) : 0 }];
       })
     : [];
-  return { id: raw.id, name: String(raw.name ?? "").trim(), ingredients };
+  return { id: raw.id, name: typeof raw.name === "string" ? raw.name.trim() : "", ingredients };
 }
 
 export function normalizeCake(raw: Cake): Cake {
@@ -97,8 +102,9 @@ export function normalizeCake(raw: Cake): Cake {
 
   return {
     id: raw.id,
-    name: String(raw.name ?? "").trim(),
+    name: typeof raw.name === "string" ? raw.name.trim() : "",
     frame: raw.frame,
+    prepMinutes: raw.prepMinutes === undefined ? undefined : toNumber(raw.prepMinutes),
     ingredients: normalizeQuantities(raw.ingredients),
     bundles,
   };
@@ -106,7 +112,14 @@ export function normalizeCake(raw: Cake): Cake {
 
 /** Data written to Firestore (no id, no hydrated fields). */
 export function serializeIngredient(i: Ingredient) {
-  return { name: i.name, price: i.price, quantity: i.quantity, unit: i.unit };
+  return {
+    name: i.name,
+    price: i.price,
+    quantity: i.quantity,
+    unit: i.unit,
+    priceUpdatedAt: i.priceUpdatedAt,
+    priceHistory: i.priceHistory,
+  };
 }
 
 export function serializeBundle(b: Bundle) {
@@ -120,6 +133,7 @@ export function serializeCake(c: Cake) {
   return {
     name: c.name,
     frame: c.frame,
+    prepMinutes: c.prepMinutes,
     ingredients: (c.ingredients ?? []).map(i => ({ ingredientId: i.ingredientId, quantity: i.quantity })),
     bundles: (c.bundles ?? []).map(b => ({
       id: b.id,

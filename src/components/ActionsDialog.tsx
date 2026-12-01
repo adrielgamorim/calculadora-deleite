@@ -1,7 +1,7 @@
 import { Popover } from "@components/Popover";
 import { Button } from "@components/atoms/Button";
 import { FormActions } from "@components/form/FormActions";
-import { RiEditLine, RiDeleteBinLine } from "react-icons/ri";
+import { RiEditLine, RiDeleteBinLine, RiFileCopyLine } from "react-icons/ri";
 import * as S from "./ActionsDialog.styled";
 
 interface ActionsDialogProps {
@@ -9,20 +9,27 @@ interface ActionsDialogProps {
   onClose: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  onDuplicate?: () => void;
   itemName?: string;
   anchorEl: HTMLElement | null;
 }
 
-export function ActionsDialog({ 
-  isOpen, 
-  onClose, 
-  onEdit, 
+export function ActionsDialog({
+  isOpen,
+  onClose,
+  onEdit,
   onDelete,
+  onDuplicate,
   itemName,
   anchorEl
 }: ActionsDialogProps) {
   function handleEdit() {
     onEdit();
+    onClose();
+  }
+
+  function handleDuplicate() {
+    onDuplicate?.();
     onClose();
   }
 
@@ -43,6 +50,12 @@ export function ActionsDialog({
             <RiEditLine size={20} />
             Editar
           </Button>
+          {onDuplicate && (
+            <Button onClick={handleDuplicate} variant="secondary">
+              <RiFileCopyLine size={20} />
+              Duplicar
+            </Button>
+          )}
           <Button onClick={handleDelete} variant="danger">
             <RiDeleteBinLine size={20} />
             Deletar

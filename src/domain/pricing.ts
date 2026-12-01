@@ -1,12 +1,12 @@
 import type { Cake } from "@models/Cake";
 import type { Config, RoundingStrategy } from "@models/Config";
-import { Frames } from "@data/Frames";
-import { slices } from "@data/slices";
+import type { Size } from "@models/Size";
 
 /**
  * Pure pricing functions (no React, no Firebase).
  *
- * Pipeline: base cost → markup (cost percentage) → + packaging → rounding.
+ * Pipeline: cost (ingredients + waste + overhead + labor) → markup (cost percentage)
+ * → + packaging → rounding.
  * Packaging is added AFTER the markup, so there is no profit on packaging.
  * iFood price: marketplace fee is grossed up on top of the price with packaging,
  * so that after the platform keeps its fee the store receives the intended amount.
@@ -21,6 +21,10 @@ export const DEFAULT_CONFIG: Config = {
   slicePackagingPrice: 0,
   ifoodTax: 0,
   roundingStrategy: "none",
+  laborCostPerHour: 0,
+  overheadPercentage: 0,
+  wastePercentage: 0,
+  priceStaleDays: 90,
 };
 
 /** Converts to integer cents, removing binary floating point noise (e.g. 1.1 * 100 = 110.00000000000001). */
@@ -89,25 +93,6 @@ export function applyMarketplaceFee(price: number, feePercentage: number): numbe
   return price / (1 - feePercentage / 100);
 }
 
-export function getFramePackagingPrice(frame: Frames, config: Config): number {
-  switch (frame) {
-    case Frames.frame15:
-      return config.frame15PackagingPrice;
-    case Frames.frame25:
-      return config.frame25PackagingPrice;
-    case Frames.frame35:
-      return config.frame35PackagingPrice;
-    default:
-      throw new Error(`Tamanho de bolo inválido: ${frame}`);
-  }
-}
-
-export function getSliceCount(frame: Frames): number {
-  const count = slices[frame as keyof typeof slices];
-  if (!count) throw new Error(`Tamanho de bolo inválido: ${frame}`);
-  return count;
-}
-
 /**
  * Rounds a selling price UP according to the strategy, so the final price is never
  * below the calculated one (rounding never eats into the margin).
@@ -149,23 +134,65 @@ export function validateConfig(config: Config): string[] {
     errors.push("A taxa do iFood deve ser de 0% a menos de 100%.");
   }
 
-  const packaging: Array<[keyof Config, string]> = [
-    ["frame15PackagingPrice", "aro 15"],
-    ["frame25PackagingPrice", "aro 25"],
-    ["frame35PackagingPrice", "aro 35"],
-    ["slicePackagingPrice", "fatia"],
+  if (!isNumber(config.slicePackagingPrice) || config.slicePackagingPrice < 0) {
+    errors.push("O valor da embalagem da fatia deve ser um número maior ou igual a 0.");
+  }
+
+  const optional: Array<[number | undefined, string]> = [
+    [config.laborCostPerHour, "O valor da hora de trabalho"],
+    [config.overheadPercentage, "O percentual de gás/energia"],
+    [config.wastePercentage, "O percentual de perdas"],
   ];
-  for (const [field, label] of packaging) {
-    const value = config[field];
-    if (!isNumber(value) || value < 0) {
-      errors.push(`O valor da embalagem (${label}) deve ser um número maior ou igual a 0.`);
+  for (const [value, label] of optional) {
+    if (value !== undefined && (!isNumber(value) || value < 0)) {
+      errors.push(`${label} deve ser um número maior ou igual a 0.`);
     }
+  }
+  if (config.priceStaleDays !== undefined && (!isNumber(config.priceStaleDays) || config.priceStaleDays < 1)) {
+    errors.push("O prazo de preço desatualizado deve ser de pelo menos 1 dia.");
   }
 
   return errors;
 }
 
+/** Problems with a size (pt-BR messages). Empty = valid. */
+export function validateSize(size: Pick<Size, "name" | "slices" | "packagingPrice">): string[] {
+  const errors: string[] = [];
+  if (!size.name.trim()) errors.push("Informe o nome do tamanho.");
+  if (!Number.isInteger(size.slices) || size.slices < 1) errors.push("O número de fatias deve ser um inteiro maior que 0.");
+  if (!Number.isFinite(size.packagingPrice) || size.packagingPrice < 0) errors.push("O valor da embalagem deve ser maior ou igual a 0.");
+  return errors;
+}
+
+export interface CostBreakdown {
+  ingredients: number;
+  waste: number;
+  overhead: number;
+  labor: number;
+  /** ingredients + waste + overhead + labor */
+  total: number;
+}
+
+/** Full production cost (before markup and packaging). */
+export function calculateCakeCost(cake: Cake, config: Config): CostBreakdown {
+  const ingredients = calculateCakeBaseCost(cake);
+  const waste = ingredients * ((config.wastePercentage ?? 0) / 100);
+  const overhead = ingredients * ((config.overheadPercentage ?? 0) / 100);
+  const labor = ((cake.prepMinutes ?? 0) / 60) * (config.laborCostPerHour ?? 0);
+  return { ingredients, waste, overhead, labor, total: ingredients + waste + overhead + labor };
+}
+
+/** Selling price multiplier equivalent to a cost percentage (33.33% → 3). */
+export function markupMultiplier(costPercentage: number): number {
+  return costPercentage > 0 ? 100 / costPercentage : 0;
+}
+
 export interface PriceBreakdown {
+  /** Ingredient cost only */
+  ingredientsCost: number;
+  /** Waste + overhead + labor */
+  indirectCost: number;
+  /** Total production cost (ingredients + indirect) */
   base: number;
   baseWithPackaging: number;
   baseSlice: number;
@@ -178,15 +205,22 @@ export interface PriceBreakdown {
   sellingSlicePrice: number;
   ifoodSellingBasePrice: number;
   ifoodSellingSlicePrice: number;
+  /** Selling price − (cost + packaging) */
+  profitBase: number;
+  profitSlice: number;
+  /** What the store keeps from iFood (price − fee) − (cost + packaging) */
+  ifoodProfitBase: number;
+  ifoodProfitSlice: number;
 }
 
-/** Full price breakdown for a hydrated cake. Assumes `validateConfig(config)` is empty. */
-export function calculateCakePrices(cake: Cake, config: Config): PriceBreakdown {
-  const framePackaging = getFramePackagingPrice(cake.frame, config);
-  const sliceCount = getSliceCount(cake.frame);
+/** Full price breakdown for a hydrated cake. Assumes config and size are valid. */
+export function calculateCakePrices(cake: Cake, config: Config, size: Size): PriceBreakdown {
+  if (!(size.slices > 0)) throw new Error(`Tamanho inválido: ${size.name}`);
+  const framePackaging = size.packagingPrice;
+  const cost = calculateCakeCost(cake, config);
 
-  const base = calculateCakeBaseCost(cake);
-  const baseSlice = base / sliceCount;
+  const base = cost.total;
+  const baseSlice = base / size.slices;
 
   const converted = applyMarkup(base, config.conversionRate);
   const convertedSlice = applyMarkup(baseSlice, config.conversionRate);
@@ -195,7 +229,15 @@ export function calculateCakePrices(cake: Cake, config: Config): PriceBreakdown 
   const convertedWithPackaging = converted + framePackaging;
   const convertedSliceWithPackaging = convertedSlice + config.slicePackagingPrice;
 
+  const sellingBasePrice = roundSellingPrice(convertedWithPackaging, config.roundingStrategy);
+  const sellingSlicePrice = roundSellingPrice(convertedSliceWithPackaging, config.roundingStrategy);
+  const ifoodSellingBasePrice = roundSellingPrice(applyMarketplaceFee(convertedWithPackaging, config.ifoodTax), config.roundingStrategy);
+  const ifoodSellingSlicePrice = roundSellingPrice(applyMarketplaceFee(convertedSliceWithPackaging, config.ifoodTax), config.roundingStrategy);
+  const netOfFee = (price: number) => price * (1 - config.ifoodTax / 100);
+
   return {
+    ingredientsCost: cost.ingredients,
+    indirectCost: cost.waste + cost.overhead + cost.labor,
     base,
     baseWithPackaging: base + framePackaging,
     baseSlice,
@@ -204,15 +246,13 @@ export function calculateCakePrices(cake: Cake, config: Config): PriceBreakdown 
     convertedWithPackaging,
     convertedSlice,
     convertedSliceWithPackaging,
-    sellingBasePrice: roundSellingPrice(convertedWithPackaging, config.roundingStrategy),
-    sellingSlicePrice: roundSellingPrice(convertedSliceWithPackaging, config.roundingStrategy),
-    ifoodSellingBasePrice: roundSellingPrice(
-      applyMarketplaceFee(convertedWithPackaging, config.ifoodTax),
-      config.roundingStrategy
-    ),
-    ifoodSellingSlicePrice: roundSellingPrice(
-      applyMarketplaceFee(convertedSliceWithPackaging, config.ifoodTax),
-      config.roundingStrategy
-    ),
+    sellingBasePrice,
+    sellingSlicePrice,
+    ifoodSellingBasePrice,
+    ifoodSellingSlicePrice,
+    profitBase: sellingBasePrice - (base + framePackaging),
+    profitSlice: sellingSlicePrice - (baseSlice + config.slicePackagingPrice),
+    ifoodProfitBase: netOfFee(ifoodSellingBasePrice) - (base + framePackaging),
+    ifoodProfitSlice: netOfFee(ifoodSellingSlicePrice) - (baseSlice + config.slicePackagingPrice),
   };
 }

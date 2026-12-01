@@ -132,7 +132,7 @@ export function Bundles() {
     }
   }
 
-  async function handleDelBundle(id: string): Promise<void> {
+  function handleDelBundle(id: string): void {
     if (isBundleUsedInCakes(id, cakes)) {
       toast.error("Este conjunto está sendo usado em um bolo e não pode ser removido.");
       return;

@@ -1,7 +1,6 @@
 import type { Base } from "@models/Base";
 import type { Ingredient } from "@models/Ingredient";
 import type { Bundle } from "@models/Bundle";
-import type { Frames } from "@data/Frames";
 
 export interface CakeIngredient {
     ingredientId: string;
@@ -29,7 +28,10 @@ export interface Cake extends Base {
     /** Extra ingredients specific to this cake (outside any bundle). */
     ingredients?: CakeIngredient[];
     bundles?: CakeBundle[];
-    frame: Frames;
+    /** Size id (legacy ids: "frame15", "frame25", "frame35") */
+    frame: string;
+    /** Hands-on preparation time, for the labor cost */
+    prepMinutes?: number;
     // Hydrated data (populated in memory by hydrateCakes in @domain/catalog)
     hydratedIngredients?: Array<CakeIngredient & { ingredient: Ingredient }>;
     hydratedBundles?: Array<CakeBundle & {

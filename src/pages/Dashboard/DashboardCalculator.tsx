@@ -1,91 +1,86 @@
-import type { Price } from "@models/Price";
-import { helpers } from "@helpers/helpers";
-import { useEffect, useMemo } from "react";
+import type { PriceRow } from "@models/Price";
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { RiFileExcel2Line, RiBookOpenLine, RiFlaskLine } from "react-icons/ri";
 import { Loading } from "@components/Loading";
-import { useCatalog, useConfigQuery } from "@hooks/useCatalog";
+import { Button } from "@components/atoms/Button";
 import { useColumnSort } from "@hooks/useColumnSort";
 import { useColumnVisibility } from "@hooks/useColumnVisibility";
 import { ColumnFilterMenu } from "@components/ColumnFilterMenu";
+import { PriceSimulator } from "@components/PriceSimulator";
 import { useToastContext } from "@hooks/useToastContext";
-import { calculateCakePrices, formatPrice, validateConfig } from "@domain/pricing";
+import { useCatalog } from "@hooks/useCatalog";
+import { helpers } from "@helpers/helpers";
+import { calculateCakePrices, formatPrice, roundUpToCents, validateConfig } from "@domain/pricing";
+import { toCsv } from "@domain/csv";
 import * as Page from "@components/PageLayout.styled";
 import * as Table from "@components/table";
 
-const columns: Array<{ key: keyof Price; label: string }> = [
+const columns: Array<{ key: keyof PriceRow; label: string }> = [
   { key: 'name', label: 'Nome' },
-  { key: 'base', label: 'Preço base' },
-  { key: 'baseWithPackaging', label: 'Preço com embalagem' },
-  { key: 'baseSlice', label: 'Preço base Fatia' },
-  { key: 'baseSliceWithPackaging', label: 'Preço Fatia com embalagem' },
+  { key: 'sizeName', label: 'Tamanho' },
+  { key: 'ingredientsCost', label: 'Custo ingredientes' },
+  { key: 'indirectCost', label: 'Custos indiretos' },
+  { key: 'base', label: 'Custo total' },
+  { key: 'baseWithPackaging', label: 'Custo com embalagem' },
+  { key: 'baseSlice', label: 'Custo Fatia' },
+  { key: 'baseSliceWithPackaging', label: 'Custo Fatia com embalagem' },
   { key: 'converted', label: 'Preço Bolo convertido' },
   { key: 'convertedWithPackaging', label: 'Preço convertido com embalagem' },
   { key: 'convertedSlice', label: 'Preço Fatia convertido' },
   { key: 'convertedSliceWithPackaging', label: 'Preço Fatia convertido com embalagem' },
   { key: 'sellingBasePrice', label: 'Preço Bolo praticado' },
   { key: 'sellingSlicePrice', label: 'Preço Fatia praticado' },
+  { key: 'profitBase', label: 'Lucro Bolo' },
+  { key: 'profitSlice', label: 'Lucro Fatia' },
   { key: 'ifoodSellingBasePrice', label: 'Preço Bolo Ifood' },
   { key: 'ifoodSellingSlicePrice', label: 'Preço Fatia Ifood' },
+  { key: 'ifoodProfitBase', label: 'Lucro Bolo Ifood' },
+  { key: 'ifoodProfitSlice', label: 'Lucro Fatia Ifood' },
 ];
 
 // Columns visible by default (hide intermediate calculation columns)
 const defaultVisibleColumns = [
   'name',
+  'sizeName',
   'base',
-  'baseSlice',
-  'converted',
-  'convertedSlice',
   'sellingBasePrice',
   'sellingSlicePrice',
+  'profitBase',
   'ifoodSellingBasePrice',
-  'ifoodSellingSlicePrice'
+  'ifoodSellingSlicePrice',
 ];
 
-const columnFilterOptions = columns.map(c => ({ key: c.key as string, label: c.label }));
+const columnFilterOptions = columns.map(c => ({ key: c.key, label: c.label }));
+
+function formatCell(row: PriceRow, key: keyof PriceRow): string {
+  if (key === "name" || key === "sizeName" || key === "id") return row[key];
+  return `R$ ${formatPrice(row[key])}`;
+}
 
 export function DashboardCalculator() {
-  const { cakes, isLoading: catalogLoading, error: catalogError } = useCatalog();
-  const { data: config, isPending: configLoading, error: configError } = useConfigQuery();
-  const loading = catalogLoading || configLoading;
-  const loadError = catalogError ?? configError;
+  const { cakes, ingredients, bundles, sizesById, config, isLoading: loading, error: loadError } = useCatalog();
+  const [showSimulator, setShowSimulator] = useState(false);
   const toast = useToastContext();
 
-  const { visibleColumns, toggleColumn, isColumnVisible } = useColumnVisibility(
-    defaultVisibleColumns
-  );
+  const { visibleColumns, toggleColumn, isColumnVisible } = useColumnVisibility(defaultVisibleColumns);
 
-  const configErrors = useMemo(() => (config ? validateConfig(config) : []), [config]);
+  const configErrors = useMemo(() => validateConfig(config), [config]);
 
-  const prices: Price[] = useMemo(() => {
-    if (!config || configErrors.length > 0) return [];
+  const prices: PriceRow[] = useMemo(() => {
+    if (configErrors.length > 0) return [];
 
     return cakes.flatMap(cake => {
+      const size = sizesById.get(cake.frame);
+      if (!size) return [];
       try {
-        const p = calculateCakePrices(cake, config);
-        // Get frame size number only (remove "cm" suffix)
-        const frameSize = helpers.getFrameName(cake.frame).replace('cm', '');
-
-        return [{
-          id: cake.id!,
-          name: `${cake.name} - Aro ${frameSize}`,
-          base: formatPrice(p.base),
-          baseWithPackaging: formatPrice(p.baseWithPackaging),
-          baseSlice: formatPrice(p.baseSlice),
-          baseSliceWithPackaging: formatPrice(p.baseSliceWithPackaging),
-          converted: formatPrice(p.converted),
-          convertedWithPackaging: formatPrice(p.convertedWithPackaging),
-          convertedSlice: formatPrice(p.convertedSlice),
-          convertedSliceWithPackaging: formatPrice(p.convertedSliceWithPackaging),
-          sellingBasePrice: formatPrice(p.sellingBasePrice),
-          sellingSlicePrice: formatPrice(p.sellingSlicePrice),
-          ifoodSellingBasePrice: formatPrice(p.ifoodSellingBasePrice),
-          ifoodSellingSlicePrice: formatPrice(p.ifoodSellingSlicePrice),
-        }];
+        return [{ id: cake.id!, name: cake.name, sizeName: size.name, ...calculateCakePrices(cake, config, size) }];
       } catch (err) {
         console.error(`Erro ao calcular o bolo "${cake.name}":`, err);
         return [];
       }
     });
-  }, [cakes, config, configErrors]);
+  }, [cakes, config, configErrors, sizesById]);
 
   const skippedCakes = cakes.length - prices.length;
 
@@ -97,11 +92,21 @@ export function DashboardCalculator() {
 
   useEffect(() => {
     if (configErrors.length === 0 && skippedCakes > 0) {
-      toast.error(`${skippedCakes} bolo(s) não puderam ser calculados (tamanho inválido).`);
+      toast.error(`${skippedCakes} bolo(s) não puderam ser calculados (tamanho inválido ou removido).`);
     }
   }, [skippedCakes, configErrors, toast]);
 
-  const { data, sortColumn, sortDirection, handleSort } = useColumnSort<Price>(prices);
+  const { data, sortColumn, sortDirection, handleSort } = useColumnSort<PriceRow>(prices);
+  const shownColumns = columns.filter(col => isColumnVisible(col.key));
+
+  function exportCsv() {
+    const csvColumns = shownColumns;
+    const csv = toCsv(
+      csvColumns.map(c => c.label),
+      data.map(row => csvColumns.map(c => (c.key === "name" || c.key === "sizeName" || c.key === "id" ? row[c.key] : roundUpToCents(row[c.key]))))
+    );
+    helpers.downloadTextFile(`precos-${new Date().toISOString().slice(0, 10)}.csv`, csv, "text/csv;charset=utf-8");
+  }
 
   function renderContent() {
     if (loading) return <Loading />;
@@ -127,7 +132,7 @@ export function DashboardCalculator() {
         <table>
           <thead>
             <Table.TableRow>
-              {columns.filter(col => isColumnVisible(col.key as string)).map(col => (
+              {shownColumns.map(col => (
                 <Table.TableHeader
                   key={col.key}
                   column={{ key: col.key, label: col.label }}
@@ -139,12 +144,10 @@ export function DashboardCalculator() {
             </Table.TableRow>
           </thead>
           <tbody>
-            {data.map(priceTable => (
-              <Table.TableRow key={priceTable.id}>
-                {columns.filter(col => isColumnVisible(col.key as string)).map(col => (
-                  <td key={col.key}>
-                    {col.key === 'name' ? priceTable[col.key] : `R$ ${priceTable[col.key]}`}
-                  </td>
+            {data.map(row => (
+              <Table.TableRow key={row.id}>
+                {shownColumns.map(col => (
+                  <td key={col.key}>{formatCell(row, col.key)}</td>
                 ))}
               </Table.TableRow>
             ))}
@@ -160,6 +163,20 @@ export function DashboardCalculator() {
         <Page.PageTitle>Calculadora</Page.PageTitle>
 
         <Page.PageActions>
+          <Button variant="secondary" onClick={() => setShowSimulator(v => !v)} disabled={prices.length === 0}>
+            <RiFlaskLine size={18} />
+            Simular preço
+          </Button>
+          <Button variant="secondary" onClick={exportCsv} disabled={prices.length === 0}>
+            <RiFileExcel2Line size={18} />
+            Exportar CSV
+          </Button>
+          <Link to="/cardapio">
+            <Button variant="secondary" tabIndex={-1}>
+              <RiBookOpenLine size={18} />
+              Cardápio
+            </Button>
+          </Link>
           <ColumnFilterMenu
             columns={columnFilterOptions}
             visibleColumns={visibleColumns}
@@ -167,6 +184,16 @@ export function DashboardCalculator() {
           />
         </Page.PageActions>
       </Page.PageHeader>
+
+      {showSimulator && prices.length > 0 && (
+        <PriceSimulator
+          cakes={cakes}
+          ingredients={ingredients}
+          bundles={bundles}
+          sizesById={sizesById}
+          config={config}
+        />
+      )}
 
       {renderContent()}
     </Page.PageContainer>
