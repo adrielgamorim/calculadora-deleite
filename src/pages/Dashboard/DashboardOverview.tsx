@@ -1,11 +1,11 @@
-import { useEffect, useState, useMemo } from "react";
-import { getDocuments } from "@requests/requests";
-import { Endpoints } from "@data/Endpoints";
+import { useMemo } from "react";
+import { useCatalog } from "@hooks/useCatalog";
 import type { Ingredient } from "@models/Ingredient";
 import type { Bundle } from "@models/Bundle";
 import type { Cake } from "@models/Cake";
 import { Frames } from "@data/Frames";
 import { helpers } from "@helpers/helpers";
+import { calculateCakeBaseCost } from "@domain/pricing";
 import * as S from "./DashboardOverview.styled";
 
 interface CakeWithPrice {
@@ -14,45 +14,11 @@ interface CakeWithPrice {
 }
 
 export function DashboardOverview() {
-  const [ingredients, setIngredients] = useState<Ingredient[]>([]);
-  const [bundles, setBundles] = useState<Bundle[]>([]);
-  const [cakes, setCakes] = useState<Cake[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { ingredients, bundles, cakes, isLoading: loading } = useCatalog();
 
-  useEffect(() => {
-    Promise.all([
-      getDocuments<Ingredient>(Endpoints.ingredients),
-      getDocuments<Bundle>(Endpoints.bundles),
-      getDocuments<Cake>(Endpoints.cakes)
-    ]).then(async ([ingredientsData, bundlesData, cakesData]) => {
-      setIngredients(ingredientsData);
-      setBundles(bundlesData);
-      const hydratedCakes = await helpers.pullCakesWithIngredients(cakesData);
-      setCakes(hydratedCakes);
-      setLoading(false);
-    });
-  }, []);
-
+  // Overview stats use the ingredient cost (before markup/packaging)
   function calculateCakePrice(cake: Cake): number {
-    let basePrice = 0;
-
-    // Add direct ingredients
-    if (cake.hydratedIngredients) {
-      cake.hydratedIngredients.forEach(hydrated => {
-        basePrice += helpers.calculateIngredientCost(hydrated.ingredient, hydrated.quantity);
-      });
-    }
-
-    // Add bundle ingredients
-    if (cake.hydratedBundles) {
-      cake.hydratedBundles.forEach(hydratedBundle => {
-        hydratedBundle.hydratedQuantities?.forEach(hydrated => {
-          basePrice += helpers.calculateIngredientCost(hydrated.ingredient, hydrated.quantity);
-        });
-      });
-    }
-
-    return basePrice;
+    return calculateCakeBaseCost(cake);
   }
 
   function getTop3MostExpensiveCakes(): CakeWithPrice[] {
@@ -188,7 +154,7 @@ export function DashboardOverview() {
         </S.MetricCard>
         <S.MetricCard>
           <S.MetricIcon>💰</S.MetricIcon>
-          <S.MetricLabel>Preço Médio</S.MetricLabel>
+          <S.MetricLabel>Custo Médio</S.MetricLabel>
           <S.MetricValue>R$ {helpers.humanizePrice(averagePrice)}</S.MetricValue>
         </S.MetricCard>
       </S.MetricsSection>
@@ -197,7 +163,7 @@ export function DashboardOverview() {
       <S.ContentSection>
         {/* Top 3 Cakes */}
         <S.StatsBox>
-          <h2>Top 3 Bolos Mais Caros</h2>
+          <h2>Top 3 Bolos de Maior Custo</h2>
           {top3Cakes.length === 0 ? (
             <p>Nenhum bolo cadastrado</p>
           ) : (
@@ -253,7 +219,7 @@ export function DashboardOverview() {
 
           {/* Price Range */}
           <S.StatsBox>
-            <h2>Faixa de Preços</h2>
+            <h2>Faixa de Custos</h2>
             {cakes.length === 0 ? (
               <p>Nenhum bolo cadastrado</p>
             ) : (

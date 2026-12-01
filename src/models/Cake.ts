@@ -1,32 +1,40 @@
 import type { Base } from "@models/Base";
 import type { Ingredient } from "@models/Ingredient";
 import type { Bundle } from "@models/Bundle";
-import { Frames } from "@data/Frames";
+import type { Frames } from "@data/Frames";
 
 export interface CakeIngredient {
     ingredientId: string;
     quantity: number;
 }
 
-export interface CakeBundleIngredient {
-    ingredientId: string;
-    quantity: number;
-}
-
+/**
+ * A bundle used in a cake. The cake uses the bundle's recipe; `quantityOverrides`
+ * only stores the quantities this cake changed (0 = not used in this cake).
+ * Recipe edits therefore update every non-overridden quantity.
+ */
 export interface CakeBundle {
     id: string;
-    ingredientQuantities: CakeBundleIngredient[];
+    quantityOverrides: CakeIngredient[];
+}
+
+/** Effective quantity of a bundle ingredient in a cake. */
+export interface EffectiveBundleIngredient extends CakeIngredient {
+    ingredient: Ingredient;
+    recipeQuantity: number;
+    isOverride: boolean;
 }
 
 export interface Cake extends Base {
+    /** Extra ingredients specific to this cake (outside any bundle). */
     ingredients?: CakeIngredient[];
     bundles?: CakeBundle[];
     frame: Frames;
-    // Hydrated data (populated by helpers.pullCakesWithIngredients)
+    // Hydrated data (populated in memory by hydrateCakes in @domain/catalog)
     hydratedIngredients?: Array<CakeIngredient & { ingredient: Ingredient }>;
-    hydratedBundles?: Array<CakeBundle & { 
+    hydratedBundles?: Array<CakeBundle & {
         bundle: Bundle;
-        bundleIngredients: Ingredient[];
-        hydratedQuantities: Array<CakeBundleIngredient & { ingredient: Ingredient }>;
+        /** Recipe quantities with this cake's overrides applied (used for pricing). */
+        hydratedQuantities: EffectiveBundleIngredient[];
     }>;
 }

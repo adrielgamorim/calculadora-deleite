@@ -1,5 +1,5 @@
 import { db } from "@helpers/service";
-import { collection, getDoc, getDocs, doc, setDoc, deleteDoc, addDoc } from "firebase/firestore";
+import { collection, getDoc, getDocs, doc, setDoc, deleteDoc, addDoc, writeBatch } from "firebase/firestore";
 import type { Base } from "@models/Base";
 
 export async function getDocuments<T>(collectionName: string): Promise<T[]> {
@@ -31,4 +31,22 @@ export async function deleteDocument(collectionName: string, id: string): Promis
   const docRef = doc(db, collectionName, id);
   await deleteDoc(docRef);
   console.log(`${collectionName} with ID ${id} deleted`);
+}
+
+/**
+ * Overwrites whole documents (set without merge, so legacy fields are removed).
+ * Firestore batches hold up to 500 writes; each chunk is atomic, the whole run is not,
+ * so callers must be idempotent (safe to run again after a partial failure).
+ */
+export async function replaceDocuments(
+  docs: Array<{ collection: string; id: string; data: Record<string, unknown> }>
+): Promise<void> {
+  const CHUNK = 400;
+  for (let i = 0; i < docs.length; i += CHUNK) {
+    const batch = writeBatch(db);
+    for (const d of docs.slice(i, i + CHUNK)) {
+      batch.set(doc(db, d.collection, d.id), d.data);
+    }
+    await batch.commit();
+  }
 }

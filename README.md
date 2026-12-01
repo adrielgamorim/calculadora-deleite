@@ -5,8 +5,9 @@ Aplicação web para calcular preços de bolos baseado em ingredientes, conjunto
 ## 🚀 Funcionalidades
 
 - **Gestão de Ingredientes**: Cadastro de ingredientes com preço, quantidade e unidade
-- **Conjuntos de Ingredientes**: Agrupe ingredientes relacionados para facilitar criação de receitas
-- **Receitas de Bolos**: Crie bolos usando ingredientes e conjuntos, com quantidades específicas
+- **Conjuntos (receitas-base)**: Receitas como recheios e coberturas, com as quantidades de cada ingrediente
+- **Receitas de Bolos**: Crie bolos usando conjuntos (com a receita-base, ajustável por bolo) e ingredientes extras
+- **Migração de dados**: Converte dados antigos para o formato atual, com backup obrigatório (Configurações → Manutenção de dados)
 - **Calculadora de Preços**: Calcule automaticamente:
   - Preço base (custo dos ingredientes)
   - Preço com embalagem (por tamanho: 15cm, 25cm, 35cm)
@@ -57,12 +58,16 @@ A aplicação usa Google OAuth através do Firebase. O acesso é restrito a emai
 
 ## 🧮 Cálculo de Preços
 
-O sistema calcula preços seguindo esta lógica:
+A lógica fica em `src/domain/pricing.ts` (funções puras, testadas com `npm test`):
 
-1. **Preço Base**: Soma dos custos de ingredientes diretos + ingredientes dos conjuntos
-2. **Preço com Embalagem**: Preço base + custo de embalagem (varia por tamanho)
-3. **Preço Convertido**: Aplica margem de lucro configurável
-4. **Preço por Fatia**: Divide por número de fatias (15cm: 8, 25cm: 12, 35cm: 16)
+1. **Custo base**: soma dos custos dos ingredientes diretos + ingredientes dos conjuntos (kg/l convertidos para g/ml)
+2. **Preço convertido**: `custo ÷ (CMV% / 100)`. O CMV é o percentual do preço que corresponde ao custo (ex.: 30% → custo × 3,33)
+3. **Embalagem**: somada **depois** da conversão (sem lucro sobre embalagem), com valor por aro ou por fatia
+4. **iFood**: `preço ÷ (1 − taxa / 100)`, para que, depois da comissão, você receba o preço praticado
+5. **Arredondamento**: sempre **para cima** (centavo, próximo ,90, próximo ,50 ou próximo inteiro), nunca abaixo do calculado
+6. **Fatia**: custo ÷ número de fatias (15cm: 8, 25cm: 12, 35cm: 16) e depois o mesmo fluxo, com a embalagem de fatia
+
+Exemplo: custo R$ 18, CMV 40%, embalagem aro 15 R$ 5, iFood 20% → convertido R$ 45 → praticado R$ 50 → iFood R$ 62,50.
 
 ## 📝 Licença
 

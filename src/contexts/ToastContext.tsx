@@ -1,4 +1,4 @@
-import { createContext, type ReactNode } from "react";
+import { createContext, useMemo, type ReactNode } from "react";
 import { useToast } from "@hooks/useToast";
 import { ToastContainer } from "@components/ToastContainer";
 
@@ -13,11 +13,9 @@ export const ToastContext = createContext<ToastContextType | undefined>(undefine
 export function ToastProvider({ children }: { children: ReactNode }) {
   const toast = useToast();
 
-  const value: ToastContextType = {
-    success: toast.success,
-    error: toast.error,
-    info: toast.info
-  };
+  const { success, error, info } = toast;
+  // Stable value: consumers can safely list `toast` in effect dependencies
+  const value: ToastContextType = useMemo(() => ({ success, error, info }), [success, error, info]);
 
   return (
     <ToastContext.Provider value={value}>
