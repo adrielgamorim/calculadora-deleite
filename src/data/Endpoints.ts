@@ -3,4 +3,5 @@ export class Endpoints {
     static bundles = "/bundles/";
     static cakes = "/cakes/";
     static config = "/config/";
+    static sizes = "/sizes/";
 }

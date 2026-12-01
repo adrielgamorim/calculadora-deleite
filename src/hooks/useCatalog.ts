@@ -9,6 +9,8 @@ import { Endpoints } from "@data/Endpoints";
 import { addDocument, deleteDocument, getDocuments, updateDocument } from "@requests/requests";
 import { hydrateBundles, hydrateCakes, indexById, normalizeBundle, normalizeCake, normalizeIngredient } from "@domain/catalog";
 import { DEFAULT_CONFIG } from "@domain/pricing";
+import { legacySizes, normalizeSize } from "@domain/sizes";
+import type { Size } from "@models/Size";
 
 /**
  * Shared, cached data layer (TanStack Query). Each collection is fetched once and shared
@@ -20,6 +22,7 @@ export const queryKeys = {
   bundles: ["bundles"] as const,
   cakes: ["cakes"] as const,
   config: ["config"] as const,
+  sizes: ["sizes"] as const,
 };
 
 export function useIngredientsQuery() {
@@ -50,13 +53,22 @@ export function useConfigQuery() {
   });
 }
 
+export function useSizesQuery() {
+  return useQuery({
+    queryKey: queryKeys.sizes,
+    queryFn: async () => (await getDocuments<Size>(Endpoints.sizes)).map(normalizeSize),
+  });
+}
+
 const EMPTY: never[] = [];
 
-/** Ingredients, hydrated bundles and hydrated cakes, plus lookup maps. */
+/** Ingredients, hydrated bundles and cakes, sizes and config, plus lookup maps. */
 export function useCatalog() {
   const ingredientsQuery = useIngredientsQuery();
   const bundlesQuery = useBundlesQuery();
   const cakesQuery = useCakesQuery();
+  const sizesQuery = useSizesQuery();
+  const configQuery = useConfigQuery();
 
   const ingredients: Ingredient[] = ingredientsQuery.data ?? EMPTY;
   const rawBundles: Bundle[] = bundlesQuery.data ?? EMPTY;
@@ -67,14 +79,28 @@ export function useCatalog() {
   const bundlesById = useMemo(() => indexById(bundles), [bundles]);
   const cakes = useMemo(() => hydrateCakes(rawCakes, ingredientsById, bundlesById), [rawCakes, ingredientsById, bundlesById]);
 
+  const config = configQuery.data ?? DEFAULT_CONFIG;
+  const storedSizes: Size[] = sizesQuery.data ?? EMPTY;
+  // Before the migration there are no stored sizes: use the three legacy frames
+  const isLegacySizes = storedSizes.length === 0;
+  const sizes = useMemo(
+    () => (isLegacySizes ? legacySizes(config) : [...storedSizes].sort((a, b) => a.name.localeCompare(b.name, "pt-BR", { numeric: true }))),
+    [isLegacySizes, storedSizes, config]
+  );
+  const sizesById = useMemo(() => indexById(sizes), [sizes]);
+
   return {
     ingredients,
     bundles,
     cakes,
     ingredientsById,
     bundlesById,
-    isLoading: ingredientsQuery.isPending || bundlesQuery.isPending || cakesQuery.isPending,
-    error: ingredientsQuery.error ?? bundlesQuery.error ?? cakesQuery.error,
+    sizes,
+    sizesById,
+    isLegacySizes,
+    config,
+    isLoading: ingredientsQuery.isPending || bundlesQuery.isPending || cakesQuery.isPending || sizesQuery.isPending || configQuery.isPending,
+    error: ingredientsQuery.error ?? bundlesQuery.error ?? cakesQuery.error ?? sizesQuery.error ?? configQuery.error,
   };
 }
 

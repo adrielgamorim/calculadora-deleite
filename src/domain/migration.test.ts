@@ -99,15 +99,38 @@ describe("planMigration", () => {
   it("is idempotent: migrated data needs no further updates", () => {
     const first = planMigration(legacyData());
     const migrated = legacyData();
+    migrated.sizes = [];
     for (const update of first.updates) {
-      const list = update.collection === Endpoints.ingredients ? migrated.ingredients
-        : update.collection === Endpoints.bundles ? migrated.bundles : migrated.cakes;
+      const list = (update.collection === Endpoints.ingredients ? migrated.ingredients
+        : update.collection === Endpoints.bundles ? migrated.bundles
+        : update.collection === Endpoints.sizes ? migrated.sizes
+        : migrated.cakes) as unknown as Array<Record<string, unknown>>;
       const index = list.findIndex(d => d.id === update.id);
-      (list as unknown as Array<Record<string, unknown>>)[index] = { id: update.id, ...update.data };
+      if (index >= 0) list[index] = { id: update.id, ...update.data };
+      else list.push({ id: update.id, ...update.data });
     }
     const second = planMigration(migrated);
     expect(second.updates).toEqual([]);
     expect(second.costChanges).toEqual([]);
+  });
+
+  it("creates the three legacy sizes from the config packaging prices", () => {
+    const data = legacyData();
+    data.config = { name: "Configurações", conversionRate: 40, frame15PackagingPrice: 5, frame25PackagingPrice: 8, frame35PackagingPrice: 12, slicePackagingPrice: 1, ifoodTax: 0, roundingStrategy: "none" };
+    const plan = planMigration(data);
+    expect(plan.updates.filter(u => u.collection === Endpoints.sizes)).toEqual([
+      { collection: Endpoints.sizes, id: "frame15", name: "Aro 15", data: { name: "Aro 15", slices: 8, packagingPrice: 5 } },
+      { collection: Endpoints.sizes, id: "frame25", name: "Aro 25", data: { name: "Aro 25", slices: 12, packagingPrice: 8 } },
+      { collection: Endpoints.sizes, id: "frame35", name: "Aro 35", data: { name: "Aro 35", slices: 16, packagingPrice: 12 } },
+    ]);
+  });
+
+  it("keeps stored sizes and warns about cakes with an unknown size", () => {
+    const data = legacyData();
+    data.sizes = [{ id: "frame15", name: "Aro 15", slices: 8, packagingPrice: 5 }];
+    const plan = planMigration(data);
+    expect(plan.updates.filter(u => u.collection === Endpoints.sizes)).toEqual([]);
+    expect(plan.warnings).toContain("Bolo Chocolate: tamanho inválido (frame25).");
   });
 
   it("drops references to deleted bundles with a warning", () => {

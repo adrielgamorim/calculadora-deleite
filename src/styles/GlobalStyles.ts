@@ -146,6 +146,17 @@ export const GlobalStyles = createGlobalStyle`
     outline: 4px auto -webkit-focus-ring-color;
   }
 
+  /* Printing (cardápio): hide app chrome and controls */
+  @media print {
+    nav, footer, .no-print {
+      display: none !important;
+    }
+    body {
+      background: #fff !important;
+      color: #000 !important;
+    }
+  }
+
   /* Respect user's motion preferences */
   @media (prefers-reduced-motion: reduce) {
     *,

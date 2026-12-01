@@ -1,16 +1,8 @@
-export interface Price {
+import type { PriceBreakdown } from "@domain/pricing";
+
+/** One calculator row: numeric values, formatted only for display/export. */
+export interface PriceRow extends PriceBreakdown {
     id: string;
     name: string;
-    base: string;
-    baseWithPackaging: string;
-    baseSlice: string;
-    baseSliceWithPackaging: string;
-    converted: string;
-    convertedWithPackaging: string;
-    convertedSlice: string;
-    convertedSliceWithPackaging: string;
-    sellingBasePrice: string;
-    sellingSlicePrice: string;
-    ifoodSellingBasePrice: string;
-    ifoodSellingSlicePrice: string;
+    sizeName: string;
 }

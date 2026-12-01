@@ -17,20 +17,17 @@ export async function getDocumentById<T>(collectionName: string, id: string): Pr
 export async function addDocument<T extends Base>(collectionName: string, data: T): Promise<string> {
   const collectionRef = collection(db, collectionName);
   const docRef = await addDoc(collectionRef, data);
-  console.log(`${collectionName} written with name: ${data.name}`);
   return docRef.id;
 }
 
 export async function updateDocument<T extends Base>(collectionName: string, id: string, data: Partial<T>): Promise<void> {
   const docRef = doc(db, collectionName, id);
   await setDoc(docRef, data, { merge: true });
-  console.log(`${collectionName} with ID ${id} updated`);
 }
 
 export async function deleteDocument(collectionName: string, id: string): Promise<void> {
   const docRef = doc(db, collectionName, id);
   await deleteDoc(docRef);
-  console.log(`${collectionName} with ID ${id} deleted`);
 }
 
 /**

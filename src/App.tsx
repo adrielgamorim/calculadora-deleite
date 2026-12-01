@@ -2,6 +2,8 @@ import Layout from './Layout';
 import { Cakes } from '@pages/Cakes';
 import { Bundles } from '@pages/Bundles';
 import { Ingredients } from '@pages/Ingredients';
+import { Sizes } from '@pages/Sizes';
+import { Menu } from '@pages/Menu';
 import { Dashboard } from '@pages/Dashboard/Dashboard';
 import { HashRouter as Router, Routes, Route } from 'react-router-dom';
 import { DashboardOverview } from '@pages/Dashboard/DashboardOverview';
@@ -24,6 +26,8 @@ function App() {
             <Route path="/ingredientes" element={<Ingredients />} />
             <Route path="/conjuntos" element={<Bundles />} />
             <Route path="/bolos" element={<Cakes />} />
+            <Route path="/tamanhos" element={<Sizes />} />
+            <Route path="/cardapio" element={<Menu />} />
           </Route>
         </Routes>
       </Router>

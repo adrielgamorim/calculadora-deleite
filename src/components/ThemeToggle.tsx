@@ -1,5 +1,5 @@
 import { RiSunLine, RiMoonLine } from 'react-icons/ri';
-import { useTheme } from '@contexts/ThemeContext';
+import { useTheme } from '@hooks/useTheme';
 import * as S from './ThemeToggle.styled';
 
 export function ThemeToggle() {
