@@ -11,6 +11,9 @@ import { hydrateBundles, hydrateCakes, indexById, normalizeBundle, normalizeCake
 import { DEFAULT_CONFIG } from "@domain/pricing";
 import { legacySizes, normalizeSize } from "@domain/sizes";
 import type { Size } from "@models/Size";
+import type { Order } from "@models/Order";
+import type { Customer } from "@models/Customer";
+import { normalizeOrder } from "@domain/orders";
 
 /**
  * Shared, cached data layer (TanStack Query). Each collection is fetched once and shared
@@ -23,7 +26,23 @@ export const queryKeys = {
   cakes: ["cakes"] as const,
   config: ["config"] as const,
   sizes: ["sizes"] as const,
+  orders: ["orders"] as const,
+  customers: ["customers"] as const,
 };
+
+export function useOrdersQuery() {
+  return useQuery({
+    queryKey: queryKeys.orders,
+    queryFn: async () => (await getDocuments<Order>(Endpoints.orders)).map(normalizeOrder),
+  });
+}
+
+export function useCustomersQuery() {
+  return useQuery({
+    queryKey: queryKeys.customers,
+    queryFn: () => getDocuments<Customer>(Endpoints.customers),
+  });
+}
 
 export function useIngredientsQuery() {
   return useQuery({
@@ -109,11 +128,21 @@ export function useEntityMutations<T extends Base>(endpoint: string, queryKey: r
   const queryClient = useQueryClient();
   const onSuccess = () => queryClient.invalidateQueries({ queryKey });
 
+  /** Creates or replaces fields of a document; resolves to its id. */
   const save = useMutation({
-    mutationFn: async ({ id, data }: { id?: string | null; data: T }): Promise<void> => {
-      if (id) await updateDocument<T>(endpoint, id, data);
-      else await addDocument<T>(endpoint, data);
+    mutationFn: async ({ id, data }: { id?: string | null; data: T }): Promise<string> => {
+      if (id) {
+        await updateDocument<T>(endpoint, id, data);
+        return id;
+      }
+      return addDocument<T>(endpoint, data);
     },
+    onSuccess,
+  });
+
+  /** Updates only some fields (e.g. status or paid flag). */
+  const patch = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Partial<T> }) => updateDocument<T>(endpoint, id, data),
     onSuccess,
   });
 
@@ -122,5 +151,5 @@ export function useEntityMutations<T extends Base>(endpoint: string, queryKey: r
     onSuccess,
   });
 
-  return { save, remove, isBusy: save.isPending || remove.isPending };
+  return { save, patch, remove, isBusy: save.isPending || patch.isPending || remove.isPending };
 }

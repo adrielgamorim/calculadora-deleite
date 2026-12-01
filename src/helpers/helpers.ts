@@ -2,8 +2,11 @@ import type { Ingredient } from "@models/Ingredient";
 import { calculateIngredientCost, formatPrice, roundUpToCents } from "@domain/pricing";
 
 export const helpers = {
+  /** Parses Brazilian numbers: "10,50" → 10.5, "1.200,00" → 1200 (dots as thousands separators). */
   parseDecimal(value: string): number {
-    return parseFloat(value.replace(',', '.'));
+    const trimmed = value.trim();
+    const normalized = /^-?\d{1,3}(\.\d{3})+(,\d*)?$/.test(trimmed) ? trimmed.replace(/\./g, "") : trimmed;
+    return parseFloat(normalized.replace(',', '.'));
   },
 
   ceilDecimal(value: number): number {

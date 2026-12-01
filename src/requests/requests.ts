@@ -1,5 +1,5 @@
 import { db } from "@helpers/service";
-import { collection, getDoc, getDocs, doc, setDoc, deleteDoc, addDoc, writeBatch } from "firebase/firestore";
+import { collection, getDoc, getDocs, doc, setDoc, deleteDoc, addDoc, writeBatch, deleteField } from "firebase/firestore";
 import type { Base } from "@models/Base";
 
 export async function getDocuments<T>(collectionName: string): Promise<T[]> {
@@ -20,9 +20,16 @@ export async function addDocument<T extends Base>(collectionName: string, data: 
   return docRef.id;
 }
 
+/**
+ * Merges fields into a document. A top-level field explicitly set to `undefined` is
+ * removed (otherwise the merge would keep its old value, e.g. a cleared address).
+ */
 export async function updateDocument<T extends Base>(collectionName: string, id: string, data: Partial<T>): Promise<void> {
   const docRef = doc(db, collectionName, id);
-  await setDoc(docRef, data, { merge: true });
+  const payload = Object.fromEntries(
+    Object.entries(data).map(([key, value]) => [key, value === undefined ? deleteField() : value])
+  );
+  await setDoc(docRef, payload, { merge: true });
 }
 
 export async function deleteDocument(collectionName: string, id: string): Promise<void> {
