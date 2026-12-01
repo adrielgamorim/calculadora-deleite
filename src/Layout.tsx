@@ -7,17 +7,16 @@ import { Loading } from "@components/Loading";
 import { SignInWithGoogleButton } from "@components/SignInWithGoogleButton";
 import { ToastProvider } from "@contexts/ToastContext";
 import { ConfirmDialog } from "@components/ConfirmDialog";
+import { useAuthorization } from "@auth/useAuthorization";
 import * as S from "./Layout.styled";
 
 export function Layout() {
   const { user, loading, signInWithGoogle, signOut, confirmLogoutModal, handleConfirmLogout } = useAuth();
+  const { isAuthorized: userIsAuthorized, isChecking, error: authorizationError } = useAuthorization(user);
 
-  if (loading) {
+  if (loading || isChecking) {
     return <Loading />;
   }
-
-  const whitelist: string[] = import.meta.env.VITE_WHITELIST.split(",");
-  const userIsAuthorized = user?.email ? whitelist.includes(user.email) : false;
 
   return (
     <ToastProvider>
@@ -32,7 +31,11 @@ export function Layout() {
           </S.LayoutContainer>
         ) : (
           <S.UnauthorizedContainer>
-            <S.UnauthorizedTitle>Você não tem permissão para acessar esta página</S.UnauthorizedTitle>
+            <S.UnauthorizedTitle>
+              {authorizationError
+                ? "Não foi possível verificar o seu acesso. Confira a conexão e recarregue a página."
+                : "Você não tem permissão para acessar esta página"}
+            </S.UnauthorizedTitle>
             <Button onClick={async () => await signOut()}>Sair</Button>
           </S.UnauthorizedContainer>
         )

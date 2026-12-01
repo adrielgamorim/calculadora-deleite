@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "deploy": "npm run build && gh-pages -d dist",
     "test": "vitest run",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-calculadora-deleite \"vitest run --config vitest.rules.config.ts\""
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",
@@ -24,6 +25,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.30.1",
+    "@firebase/rules-unit-testing": "^5.0.2",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.13",
