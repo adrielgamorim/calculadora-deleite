@@ -1,8 +1,16 @@
 import { useState, useMemo } from "react";
+import { readPreference, writePreference } from "@helpers/preferences";
+
+/** Page sizes offered by the Pagination component (and accepted from storage) */
+export const DEFAULT_PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
 export interface PaginationOptions {
   initialPage?: number;
   initialPageSize?: number;
+  /** When set, the chosen page size is remembered in this browser (localStorage) */
+  storageKey?: string;
+  /** Allowed page sizes; a stored size outside this list is ignored */
+  pageSizeOptions?: number[];
 }
 
 export interface PaginationResult<T> {
@@ -41,10 +49,14 @@ export function usePagination<T>(
   data: T[],
   options: PaginationOptions = {}
 ): PaginationResult<T> {
-  const { initialPage = 1, initialPageSize = 10 } = options;
+  const { initialPage = 1, initialPageSize = 10, storageKey, pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS } = options;
 
   const [currentPage, setCurrentPage] = useState(initialPage);
-  const [pageSize, setPageSizeState] = useState(initialPageSize);
+  const [pageSize, setPageSizeState] = useState(() =>
+    storageKey
+      ? readPreference(storageKey, initialPageSize, (v): v is number => typeof v === "number" && pageSizeOptions.includes(v))
+      : initialPageSize
+  );
 
   const totalItems = data.length;
   const totalPages = Math.ceil(totalItems / pageSize);
@@ -81,6 +93,7 @@ export function usePagination<T>(
 
   const setPageSize = (size: number) => {
     setPageSizeState(size);
+    if (storageKey) writePreference(storageKey, size);
     setCurrentPage(1); // Reset to first page when changing page size
   };
 

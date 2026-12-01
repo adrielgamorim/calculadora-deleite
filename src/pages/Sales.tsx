@@ -172,7 +172,7 @@ export function Sales() {
 
   const { data, sortColumn, sortDirection, handleSort } = useColumnSort<OrderRow>(rows);
   const { paginatedData, currentPage, pageSize, totalPages, totalItems, goToPage, setPageSize, canGoNext, canGoPrevious } =
-    usePagination(data, { initialPageSize: 10 });
+    usePagination(data, { initialPageSize: 10, storageKey: "sales.pageSize" });
 
   function openForm(mode: FormMode) {
     setFormMode(mode);

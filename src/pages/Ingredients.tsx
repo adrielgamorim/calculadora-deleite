@@ -54,7 +54,7 @@ export function Ingredients() {
     setPageSize,
     canGoNext,
     canGoPrevious,
-  } = usePagination(data, { initialPageSize: 10 });
+  } = usePagination(data, { initialPageSize: 10, storageKey: "ingredients.pageSize" });
   const confirmDelete = useModal();
   const formModal = useModal();
   const toast = useToastContext();
