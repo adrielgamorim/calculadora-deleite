@@ -8,8 +8,13 @@ const THEME_STORAGE_KEY = 'calculadora-deleite-theme';
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [themeMode, setThemeModeState] = useState<ThemeMode>(() => {
-    // Check localStorage
-    const stored = localStorage.getItem(THEME_STORAGE_KEY);
+    // Check localStorage (it throws when the browser blocks storage)
+    let stored: string | null = null;
+    try {
+      stored = localStorage.getItem(THEME_STORAGE_KEY);
+    } catch {
+      // Storage unavailable: fall back to the system preference
+    }
     if (stored === 'light' || stored === 'dark') {
       return stored;
     }
@@ -25,8 +30,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const theme = themeMode === 'dark' ? darkTheme : lightTheme;
 
   useEffect(() => {
-    // Persist theme preference
-    localStorage.setItem(THEME_STORAGE_KEY, themeMode);
+    // Persist theme preference (best effort: storage may be blocked or full)
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, themeMode);
+    } catch {
+      // Not remembered in this browser; the app keeps working
+    }
     
     // Update document class for any non-styled-components CSS
     document.documentElement.setAttribute('data-theme', themeMode);

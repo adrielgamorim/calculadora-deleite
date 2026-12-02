@@ -20,6 +20,7 @@ import {
   toISODate,
   upcomingDeliveries,
   validateOrder,
+  withDefaultMarketplaceFee,
 } from "@domain/orders";
 import { formatPhone, whatsappLink } from "@domain/whatsapp";
 
@@ -76,7 +77,28 @@ describe("orderTotals", () => {
       deliveryFee: 10,
       discount: 5,
     }));
-    expect(totals).toEqual({ subtotal: 135, total: 140, cost: 60, profit: 70, hasUnknownCost: false });
+    expect(totals).toEqual({ subtotal: 135, total: 140, cost: 60, fees: 0, profit: 70, hasUnknownCost: false });
+  });
+
+  it("subtracts the saved marketplace commission from the profit", () => {
+    // iFood price 43,75 = 35 / 0,8: the 20% commission (8,75) is not profit
+    const totals = orderTotals(order({
+      channel: "ifood",
+      marketplaceFee: 20,
+      items: [{ kind: "cake", description: "Bolo", quantity: 1, unitPrice: 43.75, unitCost: 20 }],
+      deliveryFee: 5,
+    }));
+    expect(totals.total).toBe(48.75);
+    expect(totals.fees).toBeCloseTo(8.75);
+    expect(totals.profit).toBeCloseTo(15);
+  });
+
+  it("uses the configured fee for iFood orders saved without one", () => {
+    const [legacy, saved, counter] = withDefaultMarketplaceFee(
+      [order({ channel: "ifood" }), order({ channel: "ifood", marketplaceFee: 12 }), order({ channel: "counter" })],
+      27
+    );
+    expect([legacy.marketplaceFee, saved.marketplaceFee, counter.marketplaceFee]).toEqual([27, 12, undefined]);
   });
 
   it("flags items without cost", () => {
@@ -148,6 +170,10 @@ describe("filters and upcoming deliveries", () => {
     expect(filterOrders(orders, { paid: "paid" }).map(o => o.id)).toEqual(["next"]);
     expect(filterOrders(orders, { search: "carla" }).map(o => o.id)).toEqual(["today1"]);
     expect(filterOrders(orders, { search: "98765" }).map(o => o.id)).toEqual(["today1"]);
+    expect(filterOrders(orders, { search: "(11) 98765" }).map(o => o.id)).toEqual(["today1"]);
+    // A number inside a text search or a short number does not match phones
+    expect(filterOrders(orders, { search: "carla 9" }).map(o => o.id)).toEqual([]);
+    expect(filterOrders(orders, { search: "9" }).map(o => o.id)).toEqual([]);
     expect(filterOrders(orders, { search: "brigadeiro" })).toHaveLength(6);
   });
 

@@ -76,10 +76,22 @@ export function Modal({ isOpen, onClose, title, children, footer, size = 'medium
     };
   }, [isOpen]);
 
+  // Close on a backdrop click only when it also started on the backdrop: selecting text in a
+  // field and releasing the mouse outside the dialog must not discard the form
+  const pressStartedOnOverlay = useRef(false);
+
   if (!isOpen) return null;
 
   return (
-    <S.Overlay onClick={onClose}>
+    <S.Overlay
+      onMouseDown={(e) => { pressStartedOnOverlay.current = e.target === e.currentTarget; }}
+      // A press that started on the backdrop and was released inside the dialog doesn't count
+      onMouseUp={(e) => { if (e.target !== e.currentTarget) pressStartedOnOverlay.current = false; }}
+      onClick={(e) => {
+        if (pressStartedOnOverlay.current && e.target === e.currentTarget) onClose();
+        pressStartedOnOverlay.current = false;
+      }}
+    >
       <S.Content
         ref={contentRef}
         role="dialog"

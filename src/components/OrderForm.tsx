@@ -231,10 +231,15 @@ export function OrderForm({ initialValues, isEditing, cakes, bundles, sizesById,
   }
 
   const parsedItems = items.map(toItem);
+  // iFood commission: keep the one saved with the order, otherwise the current config
+  const marketplaceFee = channel === "ifood"
+    ? (initialValues.channel === "ifood" && initialValues.marketplaceFee !== undefined ? initialValues.marketplaceFee : config.ifoodTax)
+    : undefined;
   const totals = orderTotals({
     items: parsedItems.map(i => ({ ...i, unitPrice: Number.isFinite(i.unitPrice) ? i.unitPrice : 0 })),
     deliveryFee: fulfillment === "delivery" ? toNumberOr(deliveryFee, 0) : 0,
     discount: toNumberOr(discount, 0),
+    marketplaceFee,
   });
 
   async function handleSubmit(e: React.FormEvent) {
@@ -247,6 +252,7 @@ export function OrderForm({ initialValues, isEditing, cakes, bundles, sizesById,
         customerId: savedCustomer?.id ?? (normalizeName(name) === normalizeName(initialValues.name) ? initialValues.customerId : undefined),
         items: parsedItems,
         channel,
+        marketplaceFee,
         orderDate,
         dueDate,
         dueTime: dueTime || undefined,
@@ -421,6 +427,7 @@ export function OrderForm({ initialValues, isEditing, cakes, bundles, sizesById,
       <Totals aria-label="Totais do pedido">
         <dt>Itens</dt><dd>R$ {formatPrice(totals.subtotal)}</dd>
         {totals.total !== totals.subtotal && (<><dt>Total</dt><dd>R$ {formatPrice(totals.total)}</dd></>)}
+        {totals.fees > 0 && (<><dt>Comissão iFood ({marketplaceFee?.toLocaleString("pt-BR")}%)</dt><dd>- R$ {formatPrice(totals.fees)}</dd></>)}
         <dt>Lucro estimado{totals.hasUnknownCost ? "*" : ""}</dt><dd>R$ {formatPrice(totals.profit)}</dd>
       </Totals>
       {totals.hasUnknownCost && <HelperText>* Há itens sem custo; o lucro está superestimado.</HelperText>}

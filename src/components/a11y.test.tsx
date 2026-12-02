@@ -44,6 +44,43 @@ describe("Modal", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(opener);
   });
+
+  it("closes on a backdrop click, but not when a drag starts inside the dialog", async () => {
+    const user = userEvent.setup();
+    wrap(<ModalHarness />);
+    await user.click(screen.getByRole("button", { name: "Abrir" }));
+    const overlay = screen.getByRole("dialog").parentElement!;
+
+    // Selecting text in a field and releasing over the backdrop keeps the form open
+    await user.pointer([
+      { keys: "[MouseLeft>]", target: screen.getByLabelText("Nome") },
+      { target: overlay },
+      { keys: "[/MouseLeft]", target: overlay },
+    ]);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+
+    // ...and so does a press on the backdrop released inside the dialog
+    await user.pointer([
+      { keys: "[MouseLeft>]", target: overlay },
+      { target: screen.getByLabelText("Nome") },
+      { keys: "[/MouseLeft]", target: screen.getByLabelText("Nome") },
+    ]);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+
+    await user.click(overlay);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("ThemeProvider", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("renders when the browser blocks storage", () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("blocked"); });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
+    wrap(<p>Conteúdo</p>);
+    expect(screen.getByText("Conteúdo")).toBeTruthy();
+  });
 });
 
 describe("TableHeader", () => {

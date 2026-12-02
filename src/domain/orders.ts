@@ -123,23 +123,40 @@ export interface OrderTotals {
   total: number;
   /** Known cost (items without cost count as 0) */
   cost: number;
+  /** Marketplace commission (R$) on the items after discount */
+  fees: number;
   profit: number;
   /** Some item has no cost, so the profit is overestimated */
   hasUnknownCost: boolean;
 }
 
-export function orderTotals(order: Pick<Order, "items" | "deliveryFee" | "discount">): OrderTotals {
+export function orderTotals(
+  order: Pick<Order, "items" | "deliveryFee" | "discount"> & Partial<Pick<Order, "marketplaceFee">>
+): OrderTotals {
   const subtotal = order.items.reduce((total, item) => total + item.quantity * item.unitPrice, 0);
   const cost = order.items.reduce((total, item) => total + item.quantity * (item.unitCost ?? 0), 0);
   // The delivery fee is passed through (no profit), the discount reduces the profit
   const total = subtotal + order.deliveryFee - order.discount;
+  // iFood prices are grossed up by the fee: the commission is not profit
+  const fees = Math.max(0, subtotal - order.discount) * ((order.marketplaceFee ?? 0) / 100);
   return {
     subtotal,
     total,
     cost,
-    profit: subtotal - order.discount - cost,
+    fees,
+    profit: subtotal - order.discount - cost - fees,
     hasUnknownCost: order.items.some(item => item.unitCost === undefined),
   };
+}
+
+/**
+ * iFood orders saved before the commission was stored with the order use the current
+ * configured fee, so their profit is not inflated (saving the order then stores it).
+ */
+export function withDefaultMarketplaceFee(orders: Order[], ifoodTax: number): Order[] {
+  return orders.map(order =>
+    order.channel === "ifood" && order.marketplaceFee === undefined ? { ...order, marketplaceFee: ifoodTax } : order
+  );
 }
 
 export function validateOrder(order: Order): string[] {
@@ -184,6 +201,7 @@ export function normalizeOrder(raw: Order): Order {
         }))
       : [],
     channel: pick(r.channel, CHANNEL_LABELS, "other"),
+    marketplaceFee: r.marketplaceFee === undefined || r.marketplaceFee === null ? undefined : toNumber(r.marketplaceFee),
     orderDate: text(r.orderDate),
     dueDate: text(r.dueDate),
     dueTime: text(r.dueTime) || undefined,
@@ -221,8 +239,11 @@ export interface OrderFilters {
 /** Filters by due date range, status, payment and customer/item text. Sorted by due date (newest first). */
 export function filterOrders(orders: Order[], filters: OrderFilters): Order[] {
   const search = normalizeName(filters.search ?? "");
+  // Phones are searched only for number-like searches ("9876", "(11) 98765"), so the digit
+  // in "bolo 2 andares" does not match almost every phone
   const digits = search.replace(/\D/g, "");
-  const phoneMatches = (phone?: string) => digits.length > 0 && (phone ?? "").replace(/\D/g, "").includes(digits);
+  const isPhoneSearch = digits.length >= 3 && !/[a-z]/.test(search);
+  const phoneMatches = (phone?: string) => isPhoneSearch && (phone ?? "").replace(/\D/g, "").includes(digits);
   return orders
     .filter(order =>
       (!filters.from || order.dueDate >= filters.from) &&

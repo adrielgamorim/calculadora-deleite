@@ -25,6 +25,8 @@ export interface Order extends Base {
     customerId?: string;
     items: OrderItem[];
     channel: OrderChannel;
+    /** Commission (%) kept by the marketplace (iFood), saved at sale time; reduces the profit */
+    marketplaceFee?: number;
     /** YYYY-MM-DD */
     orderDate: string;
     /** YYYY-MM-DD: delivery or pickup date */

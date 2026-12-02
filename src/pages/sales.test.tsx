@@ -214,6 +214,10 @@ describe("Sales page", () => {
     await user.selectOptions(screen.getByLabelText("Canal"), "ifood");
     expect(screen.getByLabelText<HTMLInputElement>("Preço do item 1").value).toBe("43,75");
     expect(screen.getByLabelText<HTMLInputElement>("Preço do item 2").value).toBe("40");
+    // The iFood commission (20% of 83,75) is shown and not counted as profit
+    const totals = screen.getByLabelText("Totais do pedido");
+    expect(within(totals).getByText("Comissão iFood (20%)")).toBeTruthy();
+    expect(within(totals).getByText("- R$ 16,75")).toBeTruthy();
   });
 
   it("shows the saved description of an item whose cake was removed", async () => {
