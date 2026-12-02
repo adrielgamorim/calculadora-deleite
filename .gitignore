@@ -25,3 +25,6 @@ dist-ssr
 
 TODO.md
 .env
+
+# Local AI assistant notes (not part of the project)
+.github/copilot-instructions.md

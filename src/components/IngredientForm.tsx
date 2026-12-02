@@ -1,5 +1,5 @@
 import type { Ingredient } from "@models/Ingredient";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { FormGroup } from "@components/form/FormGroup";
 import { Label } from "@components/form/Label";
 import { FormActions } from "@components/form/FormActions";
@@ -16,30 +16,13 @@ type IngredientFormProps = {
 };
 
 export function IngredientForm({ initialValues, onSubmit, onCancel, isEditing = false, hideActions = false }: IngredientFormProps) {
-    const [formData, setFormData] = useState({
-        name: "",
-        price: "",
-        quantity: "",
-        unit: ""
-    });
-
-    useEffect(() => {
-        if (initialValues) {
-            setFormData({
-                name: initialValues.name || "",
-                price: initialValues.price?.toString().replace('.', ',') || "",
-                quantity: initialValues.quantity?.toString().replace('.', ',') || "",
-                unit: initialValues.unit || ""
-            });
-        } else {
-            setFormData({
-                name: "",
-                price: "",
-                quantity: "",
-                unit: ""
-            });
-        }
-    }, [initialValues]);
+    // Initialized once: the form mounts with the modal (and is keyed by the item being edited)
+    const [formData, setFormData] = useState(() => ({
+        name: initialValues?.name || "",
+        price: initialValues?.price?.toString().replace('.', ',') || "",
+        quantity: initialValues?.quantity?.toString().replace('.', ',') || "",
+        unit: initialValues?.unit || ""
+    }));
 
     function handleInputChange(field: keyof typeof formData, value: string) {
         setFormData(prev => ({ ...prev, [field]: value }));

@@ -1,6 +1,6 @@
 import type { Bundle } from "@models/Bundle";
 import Select, { type MultiValue } from 'react-select';
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { FormGroup } from "@components/form/FormGroup";
 import { Label } from "@components/form/Label";
 import { FormActions } from "@components/form/FormActions";
@@ -37,13 +37,8 @@ export function BundleForm({
     isEditing = false,
     hideActions = false
 }: BundleFormProps) {
-    const [formData, setFormData] = useState({
-        name: ""
-    });
-
-    useEffect(() => {
-        setFormData({ name: initialValues?.name ?? "" });
-    }, [initialValues]);
+    // Initialized once: the form mounts with the modal (and is keyed by the item being edited)
+    const [formData, setFormData] = useState({ name: initialValues?.name ?? "" });
 
     function handleInputChange(field: keyof typeof formData, value: string) {
         setFormData(prev => ({ ...prev, [field]: value }));

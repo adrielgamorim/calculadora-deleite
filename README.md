@@ -4,7 +4,7 @@ Aplicação web para calcular custos e preços de bolos a partir de ingredientes
 
 ## 🚀 Funcionalidades
 
-- **Ingredientes**: preço, quantidade e unidade do pacote, com **histórico de preços** e aviso de preço desatualizado
+- **Ingredientes**: preço, quantidade e unidade do pacote, com **histórico de preços** (inclusive trocas de unidade) e aviso de preço desatualizado
 - **Conjuntos (receitas-base)**: recheios, coberturas etc., com a quantidade de cada ingrediente
 - **Bolos**: conjuntos (receita-base, ajustável por bolo) + ingredientes extras, tamanho e tempo de preparo. Dá para **duplicar** um bolo para criar outro tamanho
 - **Tamanhos**: cadastro livre (aro 15, aro 20, bolo de pote...) com número de fatias e embalagem
@@ -14,7 +14,7 @@ Aplicação web para calcular custos e preços de bolos a partir de ingredientes
   - **Lucro em R$** (balcão e iFood)
   - Colunas configuráveis e **exportação em CSV**
   - **Simulador**: "e se o preço deste ingrediente mudar?"
-- **Vendas / encomendas**: pedidos com vários itens (bolo ou conjunto com o preço da calculadora, ou item livre), cliente com autocompletar e opção de salvar, entrega/retirada, pagamento, próximas entregas, filtros e totais do período, lucro por pedido, **calendário** mensal, exportação em CSV e atalho para conversar no **WhatsApp**
+- **Vendas / encomendas**: pedidos com vários itens (bolo inteiro, **fatia** ou conjunto com o preço da calculadora, ou item livre; no iFood, preço e comissão do iFood), cliente com autocompletar e opção de salvar, entrega/retirada, pagamento, próximas entregas, filtros e totais do período, lucro por pedido, **calendário** mensal, exportação em CSV e atalho para conversar no **WhatsApp**
 - **Clientes**: cadastro com telefone/WhatsApp, endereço e observações, total gasto, último pedido e histórico de pedidos
 - **Cardápio**: lista de preços por tamanho, pronta para imprimir ou salvar em PDF
 - **Visão geral**: vendas do mês (faturamento vs. mês anterior, lucro, ticket médio, a receber, mais vendidos, por canal) e métricas do catálogo: bolos de maior custo, ingredientes e conjuntos mais usados, distribuição por tamanho e gráfico do custo de produção por bolo (ingredientes x custos indiretos)
@@ -25,10 +25,10 @@ Aplicação web para calcular custos e preços de bolos a partir de ingredientes
 
 ## 🛠️ Tecnologias
 
-- **Frontend**: React 19, TypeScript 5.8, Vite 7
+- **Frontend**: React 19, TypeScript 6, Vite 8
 - **Dados**: Firebase (Firestore + Authentication), TanStack Query (cache compartilhado)
 - **Estilização**: styled-components (design tokens, tema claro/escuro)
-- **Testes**: Vitest + Testing Library (domínio e telas com Firestore simulado)
+- **Testes**: Vitest 5 + Testing Library (domínio e telas com Firestore simulado)
 - **Qualidade**: ESLint com checagem de tipos
 - **CI/Deploy**: GitHub Actions + GitHub Pages
 
@@ -77,6 +77,7 @@ src/
 A aplicação usa Google OAuth através do Firebase. Só acessam os dados as contas com um documento na coleção **`allowedUsers`** do Firestore, cujo id é o e-mail em minúsculas (por exemplo, `allowedUsers/pessoa@gmail.com`), e com o e-mail verificado.
 
 - As **regras de segurança** (`firestore.rules`) garantem isso no servidor; o app só usa a mesma checagem para decidir o que mostrar.
+- As regras também checam o **formato** do que é gravado (tipos e tamanhos dos campos, status/canal válidos). Os campos são opcionais, para que documentos antigos continuem editáveis.
 - Para **autorizar alguém**: no console do Firebase → Firestore → coleção `allowedUsers` → adicionar documento com o e-mail como id (os campos podem ficar vazios). Para remover o acesso, apague o documento. Não é preciso publicar nada.
 - O app não consegue criar nem alterar `allowedUsers`.
 - Testes das regras (precisam de Java): `npm run test:rules`. Publicar: `firebase deploy --only firestore:rules`.

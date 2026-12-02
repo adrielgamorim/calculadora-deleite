@@ -8,31 +8,35 @@ export default defineConfig({
   base: '/calculadora-deleite/',
   resolve: {
     alias: {
-      '@auth': path.resolve(__dirname, 'src/auth'),
-      '@assets': path.resolve(__dirname, 'src/assets'),
-      '@components': path.resolve(__dirname, 'src/components'),
-      '@contexts': path.resolve(__dirname, 'src/contexts'),
-      '@data': path.resolve(__dirname, 'src/data'),
-      '@domain': path.resolve(__dirname, 'src/domain'),
-      '@helpers': path.resolve(__dirname, 'src/helpers'),
-      '@hooks': path.resolve(__dirname, 'src/hooks'),
-      '@models': path.resolve(__dirname, 'src/models'),
-      '@pages': path.resolve(__dirname, 'src/pages'),
-      '@requests': path.resolve(__dirname, 'src/requests'),
-      '@styles': path.resolve(__dirname, 'src/styles'),
-      '@package': path.resolve(__dirname, 'package.json'),
+      '@auth': path.resolve(import.meta.dirname, 'src/auth'),
+      '@assets': path.resolve(import.meta.dirname, 'src/assets'),
+      '@components': path.resolve(import.meta.dirname, 'src/components'),
+      '@contexts': path.resolve(import.meta.dirname, 'src/contexts'),
+      '@data': path.resolve(import.meta.dirname, 'src/data'),
+      '@domain': path.resolve(import.meta.dirname, 'src/domain'),
+      '@helpers': path.resolve(import.meta.dirname, 'src/helpers'),
+      '@hooks': path.resolve(import.meta.dirname, 'src/hooks'),
+      '@models': path.resolve(import.meta.dirname, 'src/models'),
+      '@pages': path.resolve(import.meta.dirname, 'src/pages'),
+      '@requests': path.resolve(import.meta.dirname, 'src/requests'),
+      '@styles': path.resolve(import.meta.dirname, 'src/styles'),
+      '@package': path.resolve(import.meta.dirname, 'package.json'),
     },
   },
   build: {
-    rollupOptions: {
+    // The firebase chunk is ~640 kB minified (Rolldown keeps the SDK in one chunk; the app's
+    // total size is about the same as with Vite 7). Warn only if it grows past that.
+    chunkSizeWarningLimit: 700,
+    rolldownOptions: {
       output: {
-        // Long-lived vendor chunks, cached across app releases
-        manualChunks(id) {
-          if (!id.includes('node_modules')) return undefined;
-          if (id.includes('firebase')) return 'firebase';
-          if (id.includes('react-select') || id.includes('@emotion')) return 'react-select';
-          if (/node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom)[\\/]/.test(id)) return 'react';
-          return 'vendor';
+        // Long-lived vendor chunks, cached across app releases (higher priority wins)
+        codeSplitting: {
+          groups: [
+            { name: 'firebase', test: /node_modules[\\/](@firebase|firebase)[\\/]/, priority: 40 },
+            { name: 'react-select', test: /node_modules[\\/](react-select|@emotion)[\\/]/, priority: 30 },
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom)[\\/]/, priority: 20 },
+            { name: 'vendor', test: /node_modules[\\/]/, priority: 10 },
+          ],
         },
       },
     },

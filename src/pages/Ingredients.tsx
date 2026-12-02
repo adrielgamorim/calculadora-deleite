@@ -240,6 +240,7 @@ export function Ingredients() {
         }
       >
         <IngredientForm
+          key={editingItem?.id ?? "new"}
           initialValues={editingItem}
           onSubmit={handleSubmit}
           onCancel={closeFormModal}
