@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useRef } from "react";
 import type { Config as ConfigModel, RoundingStrategy } from "@models/Config";
 import { addDocument, updateDocument } from "@requests/requests";
 import { Endpoints } from "@data/Endpoints";
@@ -66,15 +66,21 @@ export function ConfigModal({ isOpen, onClose }: ConfigModalProps) {
   const queryClient = useQueryClient();
   const { data: currentConfig } = useConfigQuery();
 
-  useEffect(() => {
-    if (!isOpen || !currentConfig) return;
-    const config = { ...DEFAULT_CONFIG, ...currentConfig };
-    setSavedConfig(config);
-    setFormData({
-      ...Object.fromEntries(NUMERIC_FIELDS.map(({ field }) => [field, toInput(config[field])])) as Record<NumericField, string>,
-      roundingStrategy: config.roundingStrategy,
-    });
-  }, [isOpen, currentConfig]);
+  // Load the saved config into the form when the modal opens (or the config arrives/changes
+  // while open). Adjusted during render instead of in an effect (no extra render pass).
+  const source = isOpen ? currentConfig ?? null : null;
+  const [loadedFrom, setLoadedFrom] = useState<ConfigModel | null>(null);
+  if (source !== loadedFrom) {
+    setLoadedFrom(source);
+    if (source) {
+      const config = { ...DEFAULT_CONFIG, ...source };
+      setSavedConfig(config);
+      setFormData({
+        ...Object.fromEntries(NUMERIC_FIELDS.map(({ field }) => [field, toInput(config[field])])) as Record<NumericField, string>,
+        roundingStrategy: config.roundingStrategy,
+      });
+    }
+  }
 
   async function handleSave() {
     // A second click while saving would create a second config document (no id yet)

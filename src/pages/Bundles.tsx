@@ -268,6 +268,7 @@ export function Bundles() {
         }
       >
         <BundleForm
+          key={editingItem?.id ?? "new"}
           initialValues={editingItem}
           onSubmit={handleSubmit}
           onCancel={closeFormModal}

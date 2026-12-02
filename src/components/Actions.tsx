@@ -13,8 +13,11 @@ type ActionProps = {
 export function Actions({ handleEdit, handleDelete, handleDuplicate, itemName }: ActionProps) {
     const [isOpen, setIsOpen] = useState(false);
     const buttonRef = useRef<HTMLButtonElement>(null);
+    // The dialog is positioned next to the button; kept in state (refs are not read during render)
+    const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
 
     function openDialog() {
+        setAnchorEl(buttonRef.current);
         setIsOpen(true);
     }
 
@@ -38,7 +41,7 @@ export function Actions({ handleEdit, handleDelete, handleDuplicate, itemName }:
                 onDelete={() => { buttonRef.current?.focus(); void handleDelete?.(); }}
                 onDuplicate={handleDuplicate && (() => { buttonRef.current?.focus(); handleDuplicate(); })}
                 itemName={itemName}
-                anchorEl={buttonRef.current}
+                anchorEl={anchorEl}
             />
         </>
     );
