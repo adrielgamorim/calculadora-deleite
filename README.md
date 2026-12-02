@@ -25,10 +25,10 @@ Aplicação web para calcular custos e preços de bolos a partir de ingredientes
 
 ## 🛠️ Tecnologias
 
-- **Frontend**: React 19, TypeScript 5.8, Vite 7
+- **Frontend**: React 19, TypeScript 6, Vite 8
 - **Dados**: Firebase (Firestore + Authentication), TanStack Query (cache compartilhado)
 - **Estilização**: styled-components (design tokens, tema claro/escuro)
-- **Testes**: Vitest + Testing Library (domínio e telas com Firestore simulado)
+- **Testes**: Vitest 5 + Testing Library (domínio e telas com Firestore simulado)
 - **Qualidade**: ESLint com checagem de tipos
 - **CI/Deploy**: GitHub Actions + GitHub Pages
 

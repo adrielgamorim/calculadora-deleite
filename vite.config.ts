@@ -24,17 +24,19 @@ export default defineConfig({
     },
   },
   build: {
-    // The Firebase SDK alone is ~600 kB minified (cached separately from app releases)
+    // The firebase chunk is ~640 kB minified (Rolldown keeps the SDK in one chunk; the app's
+    // total size is about the same as with Vite 7). Warn only if it grows past that.
     chunkSizeWarningLimit: 700,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        // Long-lived vendor chunks, cached across app releases
-        manualChunks(id) {
-          if (!id.includes('node_modules')) return undefined;
-          if (id.includes('firebase')) return 'firebase';
-          if (id.includes('react-select') || id.includes('@emotion')) return 'react-select';
-          if (/node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom)[\\/]/.test(id)) return 'react';
-          return 'vendor';
+        // Long-lived vendor chunks, cached across app releases (higher priority wins)
+        codeSplitting: {
+          groups: [
+            { name: 'firebase', test: /node_modules[\\/](@firebase|firebase)[\\/]/, priority: 40 },
+            { name: 'react-select', test: /node_modules[\\/](react-select|@emotion)[\\/]/, priority: 30 },
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom)[\\/]/, priority: 20 },
+            { name: 'vendor', test: /node_modules[\\/]/, priority: 10 },
+          ],
         },
       },
     },
