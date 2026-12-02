@@ -8,22 +8,24 @@ export default defineConfig({
   base: '/calculadora-deleite/',
   resolve: {
     alias: {
-      '@auth': path.resolve(__dirname, 'src/auth'),
-      '@assets': path.resolve(__dirname, 'src/assets'),
-      '@components': path.resolve(__dirname, 'src/components'),
-      '@contexts': path.resolve(__dirname, 'src/contexts'),
-      '@data': path.resolve(__dirname, 'src/data'),
-      '@domain': path.resolve(__dirname, 'src/domain'),
-      '@helpers': path.resolve(__dirname, 'src/helpers'),
-      '@hooks': path.resolve(__dirname, 'src/hooks'),
-      '@models': path.resolve(__dirname, 'src/models'),
-      '@pages': path.resolve(__dirname, 'src/pages'),
-      '@requests': path.resolve(__dirname, 'src/requests'),
-      '@styles': path.resolve(__dirname, 'src/styles'),
-      '@package': path.resolve(__dirname, 'package.json'),
+      '@auth': path.resolve(import.meta.dirname, 'src/auth'),
+      '@assets': path.resolve(import.meta.dirname, 'src/assets'),
+      '@components': path.resolve(import.meta.dirname, 'src/components'),
+      '@contexts': path.resolve(import.meta.dirname, 'src/contexts'),
+      '@data': path.resolve(import.meta.dirname, 'src/data'),
+      '@domain': path.resolve(import.meta.dirname, 'src/domain'),
+      '@helpers': path.resolve(import.meta.dirname, 'src/helpers'),
+      '@hooks': path.resolve(import.meta.dirname, 'src/hooks'),
+      '@models': path.resolve(import.meta.dirname, 'src/models'),
+      '@pages': path.resolve(import.meta.dirname, 'src/pages'),
+      '@requests': path.resolve(import.meta.dirname, 'src/requests'),
+      '@styles': path.resolve(import.meta.dirname, 'src/styles'),
+      '@package': path.resolve(import.meta.dirname, 'package.json'),
     },
   },
   build: {
+    // The Firebase SDK alone is ~600 kB minified (cached separately from app releases)
+    chunkSizeWarningLimit: 700,
     rollupOptions: {
       output: {
         // Long-lived vendor chunks, cached across app releases
