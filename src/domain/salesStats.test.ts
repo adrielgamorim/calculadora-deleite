@@ -132,12 +132,13 @@ describe("customerHistory", () => {
 describe("ordersCsv", () => {
   it("writes one row per order with totals and labels", () => {
     const csv = ordersCsv([order({
-      name: "Ana; Maria", dueDate: "2026-12-10", dueTime: "14:00", customerPhone: "11999990000",
-      channel: "ifood", fulfillment: "delivery", address: "Rua A, 10", deliveryFee: 8, discount: 2,
-      items: [cake(1, 35, 20), custom("Brigadeiro", 10, 2)], paid: true, paymentMethod: "pix", notes: "Sem lactose",
+      name: "Ana; Maria", dueDate: "2026-12-10", dueTime: "14:00", customerPhone: "+55 11999990000",
+      channel: "ifood", marketplaceFee: 20, fulfillment: "delivery", address: "Rua A, 10", deliveryFee: 8, discount: 2,
+      items: [cake(1, 35, 20), custom("Brigadeiro", 10, 2)], paid: true, paymentMethod: "pix", notes: "=HYPERLINK(1)",
     })]);
     const [header, row] = csv.replace("﻿", "").split("\r\n");
     expect(header.split(";")[0]).toBe("Entrega");
-    expect(row).toBe('10/12/2026;14:00;"Ana; Maria";11999990000;1x Chocolate - Aro 15, 10x Brigadeiro;iFood;Entrega;Rua A, 10;55;2;8;61;25;28;Pendente;Sim;Pix;Sem lactose');
+    // commission 20% of (55 - 2) = 10,6 → profit 55 - 2 - 25 - 10,6 = 17,4
+    expect(row).toBe("10/12/2026;14:00;\"Ana; Maria\";(11) 99999-0000;1x Chocolate - Aro 15, 10x Brigadeiro;iFood;Entrega;Rua A, 10;55;2;8;61;25;10,6;17,4;Pendente;Sim;Pix;'=HYPERLINK(1)");
   });
 });

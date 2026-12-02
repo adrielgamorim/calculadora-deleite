@@ -9,7 +9,9 @@ interface ToastContainerProps {
 
 export function ToastContainer({ toasts, onClose }: ToastContainerProps) {
   return (
-    <Container>
+    // Named region for the toasts; each toast announces itself (role alert/status), so the
+    // container is not a live region too (errors would be read twice)
+    <Container role="region" aria-label="Notificações">
       {toasts.map(toast => (
         <Toast
           key={toast.id}

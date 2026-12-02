@@ -110,7 +110,7 @@ export function Customers() {
   const { searchTerm, setSearchTerm, filteredData } = useSearch(rows, SEARCH_FIELDS);
   const { data, sortColumn, sortDirection, handleSort } = useColumnSort<CustomerRow>(filteredData);
   const { paginatedData, currentPage, pageSize, totalPages, totalItems, goToPage, setPageSize, canGoNext, canGoPrevious } =
-    usePagination(data, { initialPageSize: 10, storageKey: "customers.pageSize" });
+    usePagination(data, { initialPageSize: 10, storageKey: "customers.pageSize", resetKey: searchTerm });
 
   function openForm(customer: Customer | null, prefill?: Partial<FormData>) {
     setEditingItem(customer);

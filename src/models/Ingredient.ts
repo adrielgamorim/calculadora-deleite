@@ -10,6 +10,8 @@ export function isUnit(value: unknown): value is Unit {
 export interface PriceHistoryEntry {
     price: number;
     quantity: number;
+    /** Unit of `quantity` at that time (missing in entries saved before units were recorded) */
+    unit?: Unit;
     /** ISO date */
     date: string;
 }

@@ -3,7 +3,7 @@ import type { Config } from "@models/Config";
 import type { Ingredient } from "@models/Ingredient";
 import type { Order } from "@models/Order";
 import { hydrateBundles, hydrateCakes, indexById } from "@domain/catalog";
-import { DEFAULT_CONFIG } from "@domain/pricing";
+import { calculateCakePrices, DEFAULT_CONFIG } from "@domain/pricing";
 import { legacySizes } from "@domain/sizes";
 import {
   addDays,
@@ -17,9 +17,11 @@ import {
   serializeOrder,
   suggestBundleItem,
   suggestCakeItem,
+  suggestSliceItem,
   toISODate,
   upcomingDeliveries,
   validateOrder,
+  withDefaultMarketplaceFee,
 } from "@domain/orders";
 import { formatPhone, whatsappLink } from "@domain/whatsapp";
 
@@ -59,6 +61,18 @@ describe("suggested items", () => {
     expect(suggestCakeItem(cake, size15, config, "ifood").unitPrice).toBe(43.75);
   });
 
+  it("sells a slice at the slice price, with the slice packaging in the cost", () => {
+    const sliceConfig = { ...config, slicePackagingPrice: 1 };
+    const prices = calculateCakePrices(cake, sliceConfig, size15);
+    expect(suggestSliceItem(cake, size15, sliceConfig, "counter")).toEqual({
+      kind: "slice", refId: "c1", description: "Chocolate - fatia", quantity: 1,
+      unitPrice: prices.sellingSlicePrice, unitCost: prices.baseSliceWithPackaging,
+    });
+    // cost 15 / 8 slices + packaging 1
+    expect(prices.baseSliceWithPackaging).toBeCloseTo(15 / 8 + 1);
+    expect(suggestSliceItem(cake, size15, sliceConfig, "ifood").unitPrice).toBe(prices.ifoodSellingSlicePrice);
+  });
+
   it("prices one bundle recipe with the margin", () => {
     // recipe 10 + 2 = 12 → 24
     expect(suggestBundleItem(ganache, config, "order")).toMatchObject({ kind: "bundle", refId: "ganache", unitPrice: 24, unitCost: 12 });
@@ -76,7 +90,28 @@ describe("orderTotals", () => {
       deliveryFee: 10,
       discount: 5,
     }));
-    expect(totals).toEqual({ subtotal: 135, total: 140, cost: 60, profit: 70, hasUnknownCost: false });
+    expect(totals).toEqual({ subtotal: 135, total: 140, cost: 60, fees: 0, profit: 70, hasUnknownCost: false });
+  });
+
+  it("subtracts the saved marketplace commission from the profit", () => {
+    // iFood price 43,75 = 35 / 0,8: the 20% commission (8,75) is not profit
+    const totals = orderTotals(order({
+      channel: "ifood",
+      marketplaceFee: 20,
+      items: [{ kind: "cake", description: "Bolo", quantity: 1, unitPrice: 43.75, unitCost: 20 }],
+      deliveryFee: 5,
+    }));
+    expect(totals.total).toBe(48.75);
+    expect(totals.fees).toBeCloseTo(8.75);
+    expect(totals.profit).toBeCloseTo(15);
+  });
+
+  it("uses the configured fee for iFood orders saved without one", () => {
+    const [legacy, saved, counter] = withDefaultMarketplaceFee(
+      [order({ channel: "ifood" }), order({ channel: "ifood", marketplaceFee: 12 }), order({ channel: "counter" })],
+      27
+    );
+    expect([legacy.marketplaceFee, saved.marketplaceFee, counter.marketplaceFee]).toEqual([27, 12, undefined]);
   });
 
   it("flags items without cost", () => {
@@ -95,6 +130,7 @@ describe("validateOrder", () => {
     const errors = validateOrder(order({
       name: " ",
       items: [{ kind: "custom", description: "", quantity: 0, unitPrice: -1 }],
+      orderDate: "",
       dueDate: "",
       fulfillment: "delivery",
       discount: 1000,
@@ -104,6 +140,7 @@ describe("validateOrder", () => {
       "Item 1: informe a descrição.",
       "Item 1: a quantidade deve ser maior que 0.",
       "Item 1: preço inválido.",
+      "Informe a data do pedido.",
       "Informe a data de entrega/retirada.",
       "O desconto não pode ser maior que o valor dos itens.",
       "Informe o endereço de entrega.",
@@ -148,6 +185,10 @@ describe("filters and upcoming deliveries", () => {
     expect(filterOrders(orders, { paid: "paid" }).map(o => o.id)).toEqual(["next"]);
     expect(filterOrders(orders, { search: "carla" }).map(o => o.id)).toEqual(["today1"]);
     expect(filterOrders(orders, { search: "98765" }).map(o => o.id)).toEqual(["today1"]);
+    expect(filterOrders(orders, { search: "(11) 98765" }).map(o => o.id)).toEqual(["today1"]);
+    // A number inside a text search or a short number does not match phones
+    expect(filterOrders(orders, { search: "carla 9" }).map(o => o.id)).toEqual([]);
+    expect(filterOrders(orders, { search: "9" }).map(o => o.id)).toEqual([]);
     expect(filterOrders(orders, { search: "brigadeiro" })).toHaveLength(6);
   });
 

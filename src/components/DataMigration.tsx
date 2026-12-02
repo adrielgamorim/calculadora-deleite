@@ -8,8 +8,9 @@ import type { Size } from "@models/Size";
 import type { Config } from "@models/Config";
 import { Endpoints } from "@data/Endpoints";
 import { getDocuments, replaceDocuments } from "@requests/requests";
-import { planMigration, type MigrationPlan, type RawData } from "@domain/migration";
+import { planMigration, type MigrationPlan } from "@domain/migration";
 import { formatPrice } from "@domain/pricing";
+import { toISODate } from "@domain/orders";
 import { useToastContext } from "@hooks/useToastContext";
 import { helpers } from "@helpers/helpers";
 import { Button } from "@components/atoms/Button";
@@ -39,12 +40,22 @@ const Actions = styled.div`
   gap: ${props => props.theme.spacing.sm};
 `;
 
+/** Collections saved in the backup file (the access list stays in the console) */
+const BACKUP_COLLECTIONS = [
+  ["ingredients", Endpoints.ingredients],
+  ["bundles", Endpoints.bundles],
+  ["cakes", Endpoints.cakes],
+  ["sizes", Endpoints.sizes],
+  ["config", Endpoints.config],
+  ["orders", Endpoints.orders],
+  ["customers", Endpoints.customers],
+] as const;
+
 /**
- * Rewrites stored data in the current format (bundle recipes + per-cake overrides),
+ * Full backup, plus the migration tool that rewrites stored data in the current format (bundle recipes + per-cake overrides),
  * using the logged-in user's permissions. Requires downloading a backup first.
  */
 export function DataMigration() {
-  const [raw, setRaw] = useState<RawData | null>(null);
   const [plan, setPlan] = useState<MigrationPlan | null>(null);
   const [backupDone, setBackupDone] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -63,9 +74,7 @@ export function DataMigration() {
         getDocuments<Config>(Endpoints.config),
       ]);
       const data = { ingredients, bundles, cakes, sizes, config: configs[0] ?? null };
-      setRaw(data);
       setPlan(planMigration(data));
-      setBackupDone(false);
       setConfirming(false);
     } catch (err) {
       console.error(err);
@@ -75,11 +84,25 @@ export function DataMigration() {
     }
   }
 
-  function downloadBackup() {
-    if (!raw) return;
-    const json = JSON.stringify({ exportedAt: new Date().toISOString(), ...raw }, null, 2);
-    helpers.downloadTextFile(`backup-calculadora-deleite-${new Date().toISOString().slice(0, 10)}.json`, json, "application/json");
-    setBackupDone(true);
+  /** Every collection of the app (catalog, sales and customers) as one JSON file. */
+  async function downloadBackup() {
+    setBusy(true);
+    try {
+      const entries = await Promise.all(
+        BACKUP_COLLECTIONS.map(async ([key, endpoint]) => [key, await getDocuments(endpoint)] as const)
+      );
+      const data: Record<string, unknown> = Object.fromEntries(entries);
+      // Same shape as older backups: the single config document (or null)
+      data.config = (data.config as unknown[])[0] ?? null;
+      const json = JSON.stringify({ exportedAt: new Date().toISOString(), ...data }, null, 2);
+      helpers.downloadTextFile(`backup-calculadora-deleite-${toISODate(new Date())}.json`, json, "application/json");
+      setBackupDone(true);
+    } catch (err) {
+      console.error(err);
+      toast.error("Erro ao gerar o backup.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function migrate() {
@@ -89,6 +112,8 @@ export function DataMigration() {
       await replaceDocuments(plan.updates);
       await queryClient.invalidateQueries();
       toast.success(`${plan.updates.length} documento(s) migrado(s) com sucesso!`);
+      // The data changed: a new migration needs a new backup
+      setBackupDone(false);
       await check();
     } catch (err) {
       console.error(err);
@@ -102,6 +127,15 @@ export function DataMigration() {
   return (
     <Section>
       <strong>Manutenção de dados</strong>
+      <HelperText>
+        Backup: baixa um arquivo JSON com todos os dados (ingredientes, conjuntos, bolos, tamanhos,
+        configurações, vendas e clientes). Guarde-o fora do computador de vez em quando.
+      </HelperText>
+      <Actions>
+        <Button type="button" variant="secondary" onClick={() => void downloadBackup()} disabled={busy}>
+          Baixar backup completo (JSON)
+        </Button>
+      </Actions>
       <HelperText>
         Converte os dados antigos para o formato atual: cada conjunto passa a ter a receita-base
         (quantidade mais usada pelos bolos), cada bolo guarda só as quantidades ajustadas e os
@@ -150,7 +184,7 @@ export function DataMigration() {
           )}
 
           <Actions>
-            <Button type="button" variant="secondary" onClick={downloadBackup} disabled={busy}>
+            <Button type="button" variant="secondary" onClick={() => void downloadBackup()} disabled={busy}>
               1. Baixar backup (JSON)
             </Button>
             {!confirming ? (

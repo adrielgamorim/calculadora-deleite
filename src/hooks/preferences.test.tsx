@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { useColumnVisibility } from "@hooks/useColumnVisibility";
 import { usePagination } from "@hooks/usePagination";
+import { useSearch } from "@hooks/useSearch";
+import { helpers } from "@helpers/helpers";
 
 const data = Array.from({ length: 30 }, (_, i) => i);
 const ALL = ["name", "base", "profit"];
@@ -64,6 +66,52 @@ describe("useColumnVisibility persistence", () => {
     const { result } = renderHook(() => useColumnVisibility<string>(DEFAULTS, "calc.cols", ALL));
     act(() => result.current.toggleColumn("profit"));
     expect(result.current.isColumnVisible("profit")).toBe(true);
+  });
+});
+
+describe("usePagination pages", () => {
+  it("goes back to page 1 when the reset key changes and stays within the last page", () => {
+    const { result, rerender } = renderHook(({ items, key }) => usePagination(items, { initialPageSize: 10, resetKey: key }), {
+      initialProps: { items: data, key: "" },
+    });
+    act(() => result.current.goToPage(3));
+    expect(result.current.currentPage).toBe(3);
+
+    rerender({ items: data.slice(0, 15), key: "" }); // list shrank to 2 pages
+    expect(result.current.currentPage).toBe(2);
+    expect(result.current.paginatedData).toEqual(data.slice(10, 15));
+
+    rerender({ items: data, key: "bolo" }); // new search
+    expect(result.current.currentPage).toBe(1);
+  });
+});
+
+describe("downloadTextFile", () => {
+  it("clicks a link attached to the page and revokes the URL only later", () => {
+    vi.useFakeTimers();
+    URL.createObjectURL = vi.fn(() => "blob:file");
+    const revoke = vi.fn();
+    URL.revokeObjectURL = revoke;
+    let attached = false;
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      attached = this.isConnected;
+    });
+    helpers.downloadTextFile("a.csv", "x", "text/csv");
+    expect(attached).toBe(true);
+    expect(revoke).not.toHaveBeenCalled();
+    vi.runAllTimers();
+    expect(revoke).toHaveBeenCalledWith("blob:file");
+    expect(document.querySelector("a[download]")).toBeNull();
+    vi.useRealTimers();
+  });
+});
+
+describe("useSearch", () => {
+  it("ignores case and accents", () => {
+    const items = [{ name: "Açúcar" }, { name: "Farinha" }];
+    const { result } = renderHook(() => useSearch(items, ["name"]));
+    act(() => result.current.setSearchTerm("ACUCAR"));
+    expect(result.current.filteredData).toEqual([{ name: "Açúcar" }]);
   });
 });
 

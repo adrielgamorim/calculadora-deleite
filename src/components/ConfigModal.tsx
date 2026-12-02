@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import type { Config as ConfigModel, RoundingStrategy } from "@models/Config";
 import { addDocument, updateDocument } from "@requests/requests";
 import { Endpoints } from "@data/Endpoints";
@@ -60,6 +60,8 @@ function toInput(value: number | undefined): string {
 export function ConfigModal({ isOpen, onClose }: ConfigModalProps) {
   const [savedConfig, setSavedConfig] = useState<ConfigModel>(DEFAULT_CONFIG);
   const [formData, setFormData] = useState<FormData | null>(null);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const toast = useToastContext();
   const queryClient = useQueryClient();
   const { data: currentConfig } = useConfigQuery();
@@ -75,20 +77,26 @@ export function ConfigModal({ isOpen, onClose }: ConfigModalProps) {
   }, [isOpen, currentConfig]);
 
   async function handleSave() {
-    if (!formData) return;
+    // A second click while saving would create a second config document (no id yet)
+    // (a ref, so two clicks before the next render are also caught)
+    if (!formData || savingRef.current) return;
 
     const newConfig: ConfigModel = { ...savedConfig, roundingStrategy: formData.roundingStrategy };
-    for (const { field } of NUMERIC_FIELDS) {
+    const invalid: string[] = [];
+    for (const { field, label } of NUMERIC_FIELDS) {
       const value = helpers.parseDecimal(formData[field] || "0");
-      newConfig[field] = Number.isNaN(value) ? savedConfig[field] ?? 0 : value;
+      if (Number.isNaN(value)) invalid.push(`${label}: valor inválido.`);
+      else newConfig[field] = value;
     }
 
-    const errors = validateConfig(newConfig);
+    const errors = invalid.length > 0 ? invalid : validateConfig(newConfig);
     if (errors.length > 0) {
       errors.forEach(message => toast.error(message));
       return;
     }
 
+    savingRef.current = true;
+    setSaving(true);
     try {
       const { id, ...data } = newConfig;
       if (savedConfig.id) {
@@ -96,13 +104,16 @@ export function ConfigModal({ isOpen, onClose }: ConfigModalProps) {
       } else {
         await addDocument(Endpoints.config, data);
       }
+      await queryClient.invalidateQueries({ queryKey: queryKeys.config });
     } catch (err) {
       console.error(err);
       toast.error("Erro ao salvar as configurações.");
       return;
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
 
-    await queryClient.invalidateQueries({ queryKey: queryKeys.config });
     toast.success("Configurações salvas com sucesso!");
     onClose();
   }
@@ -154,8 +165,8 @@ export function ConfigModal({ isOpen, onClose }: ConfigModalProps) {
             <Button type="button" onClick={onClose} variant="secondary">
               Cancelar
             </Button>
-            <Button type="submit" variant="primary">
-              Salvar Configurações
+            <Button type="submit" variant="primary" disabled={saving}>
+              {saving ? "Salvando..." : "Salvar Configurações"}
             </Button>
           </FormActions>
         </form>

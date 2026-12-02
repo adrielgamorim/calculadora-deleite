@@ -4,6 +4,7 @@ import { normalizeName } from "@domain/catalog";
 import { CHANNEL_LABELS, FULFILLMENT_LABELS, PAYMENT_LABELS, STATUS_LABELS, orderTotals, toISODate } from "@domain/orders";
 import { roundUpToCents } from "@domain/pricing";
 import { toCsv } from "@domain/csv";
+import { formatPhone } from "@domain/whatsapp";
 
 /** Pure functions for sales reports: period stats, best sellers, calendar grid, customer history. */
 
@@ -165,7 +166,7 @@ export function customerHistory(
 
 const CSV_HEADERS = [
   "Entrega", "Horário", "Cliente", "Telefone", "Itens", "Canal", "Retirada/Entrega", "Endereço",
-  "Subtotal", "Desconto", "Taxa de entrega", "Total", "Custo", "Lucro", "Situação", "Pago", "Pagamento", "Observações",
+  "Subtotal", "Desconto", "Taxa de entrega", "Total", "Custo", "Comissão", "Lucro", "Situação", "Pago", "Pagamento", "Observações",
 ];
 
 /** One CSV row per order (Brazilian spreadsheet format, see toCsv). */
@@ -179,7 +180,8 @@ export function ordersCsv(orders: Order[]): string {
         brDate(order.dueDate),
         order.dueTime ?? "",
         order.name,
-        order.customerPhone ?? "",
+        // Formatted: digits alone become a number in spreadsheets (1,2E+10), "+55" a formula
+        formatPhone(order.customerPhone),
         order.items.map(item => `${item.quantity}x ${item.description}`).join(", "),
         CHANNEL_LABELS[order.channel],
         FULFILLMENT_LABELS[order.fulfillment],
@@ -189,6 +191,7 @@ export function ordersCsv(orders: Order[]): string {
         roundUpToCents(order.deliveryFee),
         roundUpToCents(totals.total),
         roundUpToCents(totals.cost),
+        roundUpToCents(totals.fees),
         roundUpToCents(totals.profit),
         STATUS_LABELS[order.status],
         order.paid ? "Sim" : "Não",

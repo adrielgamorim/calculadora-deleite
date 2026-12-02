@@ -24,7 +24,7 @@ import styled from "styled-components";
 import { Badge } from "@components/atoms/Badge";
 import { FormGroup } from "@components/form/FormGroup";
 import { Label } from "@components/form/Label";
-import { applyPriceChange, describeAge, formatDate, isPriceStale } from "@domain/priceHistory";
+import { applyPriceChange, describeAge, formatDate, historyUnits, isPriceStale } from "@domain/priceHistory";
 
 const HistoryList = styled.ul`
   margin: 0;
@@ -54,7 +54,7 @@ export function Ingredients() {
     setPageSize,
     canGoNext,
     canGoPrevious,
-  } = usePagination(data, { initialPageSize: 10, storageKey: "ingredients.pageSize" });
+  } = usePagination(data, { initialPageSize: 10, storageKey: "ingredients.pageSize", resetKey: searchTerm });
   const confirmDelete = useModal();
   const formModal = useModal();
   const toast = useToastContext();
@@ -137,6 +137,8 @@ export function Ingredients() {
       setSelectedId(null);
     }
   }
+
+  const historyUnitList = editingItem ? historyUnits(editingItem.priceHistory ?? [], editingItem.unit) : [];
 
   return (
     <Page.PageContainer>
@@ -250,7 +252,7 @@ export function Ingredients() {
             <HistoryList>
               {editingItem.priceHistory!.map((h, i) => (
                 <li key={i}>
-                  {formatDate(h.date)}: R$ {helpers.humanizePrice(h.price)} por {h.quantity}{editingItem.unit}
+                  {formatDate(h.date)}: R$ {helpers.humanizePrice(h.price)} por {h.quantity}{historyUnitList[i]}
                 </li>
               ))}
             </HistoryList>

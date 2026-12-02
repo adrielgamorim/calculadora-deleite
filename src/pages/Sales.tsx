@@ -33,6 +33,7 @@ import {
   toISODate,
   upcomingDeliveries,
   validateOrder,
+  withDefaultMarketplaceFee,
   type OrderFilters,
 } from "@domain/orders";
 import { formatPrice } from "@domain/pricing";
@@ -126,7 +127,8 @@ export function Sales() {
   const catalog = useCatalog();
   const ordersQuery = useOrdersQuery();
   const customersQuery = useCustomersQuery();
-  const orders = useMemo(() => ordersQuery.data ?? [], [ordersQuery.data]);
+  const ifoodTax = catalog.config.ifoodTax;
+  const orders = useMemo(() => withDefaultMarketplaceFee(ordersQuery.data ?? [], ifoodTax), [ordersQuery.data, ifoodTax]);
   const customers = customersQuery.data ?? EMPTY_CUSTOMERS;
   const orderMutations = useEntityMutations<Order>(Endpoints.orders, queryKeys.orders);
   const customerMutations = useEntityMutations<Customer>(Endpoints.customers, queryKeys.customers);
@@ -172,7 +174,7 @@ export function Sales() {
 
   const { data, sortColumn, sortDirection, handleSort } = useColumnSort<OrderRow>(rows);
   const { paginatedData, currentPage, pageSize, totalPages, totalItems, goToPage, setPageSize, canGoNext, canGoPrevious } =
-    usePagination(data, { initialPageSize: 10, storageKey: "sales.pageSize" });
+    usePagination(data, { initialPageSize: 10, storageKey: "sales.pageSize", resetKey: JSON.stringify([period, custom, status, paid, search]) });
 
   function openForm(mode: FormMode) {
     setFormMode(mode);
@@ -183,7 +185,7 @@ export function Sales() {
   const initialValues: Order =
     formMode.kind === "edit" ? formMode.order
     : formMode.kind === "duplicate"
-      ? { ...formMode.source, id: undefined, orderDate: today, dueDate: today, dueTime: undefined, status: "pending", paid: false, createdAt: undefined }
+      ? { ...formMode.source, id: undefined, orderDate: today, dueDate: today, dueTime: undefined, status: "pending", paid: false, createdAt: undefined, marketplaceFee: undefined }
       : { ...emptyOrder(today), dueDate: formMode.dueDate ?? today };
   const editingId = formMode.kind === "edit" ? formMode.order.id : undefined;
 
