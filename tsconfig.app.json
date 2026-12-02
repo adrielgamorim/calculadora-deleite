@@ -1,20 +1,19 @@
 {
   "compilerOptions": {
-    "baseUrl": "./",
     "paths": {
-      "@assets/*": ["src/assets/*"],
-      "@auth/*": ["src/auth/*"],
-      "@components/*": ["src/components/*"],
-      "@contexts/*": ["src/contexts/*"],
-      "@data/*": ["src/data/*"],
-      "@domain/*": ["src/domain/*"],
-      "@helpers/*": ["src/helpers/*"],
-      "@hooks/*": ["src/hooks/*"],
-      "@models/*": ["src/models/*"],
-      "@pages/*": ["src/pages/*"],
-      "@requests/*": ["src/requests/*"],
-      "@styles/*": ["src/styles/*"],
-      "@package": ["package.json"]
+      "@assets/*": ["./src/assets/*"],
+      "@auth/*": ["./src/auth/*"],
+      "@components/*": ["./src/components/*"],
+      "@contexts/*": ["./src/contexts/*"],
+      "@data/*": ["./src/data/*"],
+      "@domain/*": ["./src/domain/*"],
+      "@helpers/*": ["./src/helpers/*"],
+      "@hooks/*": ["./src/hooks/*"],
+      "@models/*": ["./src/models/*"],
+      "@pages/*": ["./src/pages/*"],
+      "@requests/*": ["./src/requests/*"],
+      "@styles/*": ["./src/styles/*"],
+      "@package": ["./package.json"]
     },
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
     "target": "ES2022",
