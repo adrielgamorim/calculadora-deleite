@@ -1,0 +1,1 @@
+import{r as s}from"./react-Dlav_2yw.js";import{a1 as u}from"./index-BQEWrcbT.js";function p(r,n){const[e,m]=s.useState(""),a=s.useMemo(()=>{const o=u(e);return o?r.filter(i=>n.some(c=>{const t=i[c];return t==null?!1:u(String(t)).includes(o)})):r},[r,e,n]);return{searchTerm:e,setSearchTerm:m,filteredData:a}}export{p as u};
