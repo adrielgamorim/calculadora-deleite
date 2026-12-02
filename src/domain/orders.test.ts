@@ -117,6 +117,7 @@ describe("validateOrder", () => {
     const errors = validateOrder(order({
       name: " ",
       items: [{ kind: "custom", description: "", quantity: 0, unitPrice: -1 }],
+      orderDate: "",
       dueDate: "",
       fulfillment: "delivery",
       discount: 1000,
@@ -126,6 +127,7 @@ describe("validateOrder", () => {
       "Item 1: informe a descrição.",
       "Item 1: a quantidade deve ser maior que 0.",
       "Item 1: preço inválido.",
+      "Informe a data do pedido.",
       "Informe a data de entrega/retirada.",
       "O desconto não pode ser maior que o valor dos itens.",
       "Informe o endereço de entrega.",

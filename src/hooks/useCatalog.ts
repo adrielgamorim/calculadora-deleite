@@ -1,12 +1,12 @@
 import { useMemo } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { Bundle } from "@models/Bundle";
 import type { Cake } from "@models/Cake";
 import type { Config } from "@models/Config";
 import type { Ingredient } from "@models/Ingredient";
 import type { Base } from "@models/Base";
 import { Endpoints } from "@data/Endpoints";
-import { addDocument, deleteDocument, getDocuments, updateDocument } from "@requests/requests";
+import { addDocument, deleteDocument, getDocuments, subscribeDocuments, updateDocument } from "@requests/requests";
 import { hydrateBundles, hydrateCakes, indexById, normalizeBundle, normalizeCake, normalizeIngredient } from "@domain/catalog";
 import { DEFAULT_CONFIG } from "@domain/pricing";
 import { legacySizes, normalizeSize } from "@domain/sizes";
@@ -30,17 +30,71 @@ export const queryKeys = {
   customers: ["customers"] as const,
 };
 
+interface LiveCollection {
+  /** Latest snapshot (undefined until the first one arrives) */
+  latest?: unknown[];
+  ready?: Promise<unknown[]>;
+}
+
+/** One listener per collection and query client, kept for the whole session */
+const liveCollections = new WeakMap<QueryClient, Map<string, LiveCollection>>();
+
+/**
+ * Query function backed by a Firestore listener instead of re-reading the collection:
+ * the first call starts the listener and waits for its first snapshot; later snapshots
+ * (own writes included, instantly) are pushed into the cache, and refetches (e.g. after
+ * a mutation) just return the latest snapshot. Growing collections (sales, customers)
+ * are then billed only for changed documents. If the listener fails (e.g. logout), it is
+ * dropped and the next fetch starts a new one.
+ */
+function liveQueryFn<T, R>(queryClient: QueryClient, queryKey: readonly string[], endpoint: string, map: (doc: T) => R) {
+  return (): Promise<R[]> => {
+    let byEndpoint = liveCollections.get(queryClient);
+    if (!byEndpoint) {
+      byEndpoint = new Map();
+      liveCollections.set(queryClient, byEndpoint);
+    }
+    const existing = byEndpoint.get(endpoint);
+    if (existing?.latest) return Promise.resolve(existing.latest as R[]);
+    if (existing?.ready) return existing.ready as Promise<R[]>;
+
+    const entry: LiveCollection = {};
+    const registry = byEndpoint;
+    registry.set(endpoint, entry);
+    entry.ready = new Promise<unknown[]>((resolve, reject) => {
+      subscribeDocuments<T>(
+        endpoint,
+        docs => {
+          const data = docs.map(map);
+          const isFirst = entry.latest === undefined;
+          entry.latest = data;
+          if (isFirst) resolve(data);
+          else queryClient.setQueryData(queryKey, data);
+        },
+        error => {
+          if (registry.get(endpoint) === entry) registry.delete(endpoint);
+          if (entry.latest === undefined) reject(error);
+          else void queryClient.invalidateQueries({ queryKey });
+        }
+      );
+    });
+    return entry.ready as Promise<R[]>;
+  };
+}
+
 export function useOrdersQuery() {
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: queryKeys.orders,
-    queryFn: async () => (await getDocuments<Order>(Endpoints.orders)).map(normalizeOrder),
+    queryFn: liveQueryFn<Order, Order>(queryClient, queryKeys.orders, Endpoints.orders, normalizeOrder),
   });
 }
 
 export function useCustomersQuery() {
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: queryKeys.customers,
-    queryFn: () => getDocuments<Customer>(Endpoints.customers),
+    queryFn: liveQueryFn(queryClient, queryKeys.customers, Endpoints.customers, (customer: Customer) => customer),
   });
 }
 
@@ -68,7 +122,8 @@ export function useCakesQuery() {
 export function useConfigQuery() {
   return useQuery({
     queryKey: queryKeys.config,
-    queryFn: async () => (await getDocuments<Config>(Endpoints.config))[0] ?? DEFAULT_CONFIG,
+    // Fields added after the document was saved get their defaults (e.g. priceStaleDays)
+    queryFn: async () => ({ ...DEFAULT_CONFIG, ...(await getDocuments<Config>(Endpoints.config))[0] }),
   });
 }
 

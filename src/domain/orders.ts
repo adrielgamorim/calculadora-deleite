@@ -170,7 +170,8 @@ export function validateOrder(order: Order): string[] {
     if (!(item.unitPrice >= 0)) errors.push(`${label}: preço inválido.`);
     if (item.unitCost !== undefined && !(item.unitCost >= 0)) errors.push(`${label}: custo inválido.`);
   });
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(order.dueDate)) errors.push("Informe a data de entrega/retirada.");
+  if (!ISO_DATE.test(order.orderDate)) errors.push("Informe a data do pedido.");
+  if (!ISO_DATE.test(order.dueDate)) errors.push("Informe a data de entrega/retirada.");
   if (!(order.deliveryFee >= 0)) errors.push("A taxa de entrega deve ser maior ou igual a 0.");
   if (!(order.discount >= 0)) errors.push("O desconto deve ser maior ou igual a 0.");
   if (order.discount > orderTotals(order).subtotal) errors.push("O desconto não pode ser maior que o valor dos itens.");

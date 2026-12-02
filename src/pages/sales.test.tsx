@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
@@ -13,6 +13,10 @@ const db = vi.hoisted(() => {
 vi.mock("@requests/requests", () => ({
   getDocuments: vi.fn((name: string) => Promise.resolve(structuredClone(db.collections[name] ?? []))),
   getDocumentById: vi.fn(),
+  subscribeDocuments: vi.fn((name: string, onData: (docs: unknown[]) => void) => {
+    onData(structuredClone(db.collections[name] ?? []));
+    return () => undefined;
+  }),
   addDocument: vi.fn((name: string) => Promise.resolve(name === "/customers/" ? "customer-1" : "order-1")),
   updateDocument: vi.fn(() => Promise.resolve()),
   deleteDocument: vi.fn(() => Promise.resolve()),
@@ -80,6 +84,21 @@ afterEach(() => {
 });
 
 describe("Sales page", () => {
+  it("shows orders changed elsewhere as soon as the listener reports them", async () => {
+    renderSales();
+    const upcoming = await screen.findByRole("region", { name: "Próximas entregas" });
+    expect(within(upcoming).queryByText("Eva")).toBeNull();
+
+    const onOrders = vi.mocked(requests.subscribeDocuments).mock.calls.find(([name]) => name === Endpoints.orders)![1];
+    act(() => onOrders([
+      ...structuredClone(db.collections[Endpoints.orders]),
+      { ...baseOrder, id: "o5", name: "Eva", dueDate: "2026-12-03", status: "pending",
+        items: [{ kind: "custom", description: "Torta", quantity: 1, unitPrice: 80 }] },
+    ]));
+    expect(await within(upcoming).findByText("Eva")).toBeTruthy();
+    expect(requests.subscribeDocuments).toHaveBeenCalledTimes(2); // orders + customers, once each
+  });
+
   it("shows upcoming deliveries with a WhatsApp link and marks one as delivered", async () => {
     const user = userEvent.setup();
     renderSales();
