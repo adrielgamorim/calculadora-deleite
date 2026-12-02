@@ -6,7 +6,9 @@ const Link = styled.a`
   display: inline-flex;
   align-items: center;
   gap: ${props => props.theme.spacing.xs};
-  color: #1da851;
+  /* WhatsApp greens with readable contrast (>= 4.5:1) on every surface where the link appears,
+     hover and cream backgrounds included: light #095c2e 4.5–7.9:1, dark #25d366 6.5–9.5:1 */
+  color: ${props => (props.theme.isDark ? "#25d366" : "#095c2e")};
   text-decoration: none;
   white-space: nowrap;
 

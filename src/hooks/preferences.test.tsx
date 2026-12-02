@@ -4,6 +4,7 @@ import { act, renderHook } from "@testing-library/react";
 import { useColumnVisibility } from "@hooks/useColumnVisibility";
 import { usePagination } from "@hooks/usePagination";
 import { useSearch } from "@hooks/useSearch";
+import { helpers } from "@helpers/helpers";
 
 const data = Array.from({ length: 30 }, (_, i) => i);
 const ALL = ["name", "base", "profit"];
@@ -82,6 +83,26 @@ describe("usePagination pages", () => {
 
     rerender({ items: data, key: "bolo" }); // new search
     expect(result.current.currentPage).toBe(1);
+  });
+});
+
+describe("downloadTextFile", () => {
+  it("clicks a link attached to the page and revokes the URL only later", () => {
+    vi.useFakeTimers();
+    URL.createObjectURL = vi.fn(() => "blob:file");
+    const revoke = vi.fn();
+    URL.revokeObjectURL = revoke;
+    let attached = false;
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      attached = this.isConnected;
+    });
+    helpers.downloadTextFile("a.csv", "x", "text/csv");
+    expect(attached).toBe(true);
+    expect(revoke).not.toHaveBeenCalled();
+    vi.runAllTimers();
+    expect(revoke).toHaveBeenCalledWith("blob:file");
+    expect(document.querySelector("a[download]")).toBeNull();
+    vi.useRealTimers();
   });
 });
 

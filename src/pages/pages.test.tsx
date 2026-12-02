@@ -378,6 +378,12 @@ describe("Calculator", () => {
     await user.type(screen.getByLabelText(/Novo preço/), "10");
     // milk 400ml: +2,00 cost → +4,00 price
     expect(await screen.findByText("+ R$ 4,00")).toBeTruthy();
+
+    // A negative price is reported, not shown as "no cake uses it"
+    await user.clear(screen.getByLabelText(/Novo preço/));
+    await user.type(screen.getByLabelText(/Novo preço/), "-5");
+    expect(screen.getByText("Informe um preço válido (0 ou mais).")).toBeTruthy();
+    expect(screen.queryByText("Nenhum bolo usa este ingrediente.")).toBeNull();
   });
 });
 

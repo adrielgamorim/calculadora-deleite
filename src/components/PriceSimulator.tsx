@@ -78,7 +78,11 @@ export function PriceSimulator({ cakes, ingredients, bundles, sizesById, config 
         </HelperText>
       )}
 
-      {ingredient && Number.isFinite(price) && (
+      {ingredient && newPrice.trim() && !(Number.isFinite(price) && price >= 0) && (
+        <HelperText role="alert">Informe um preço válido (0 ou mais).</HelperText>
+      )}
+
+      {ingredient && Number.isFinite(price) && price >= 0 && (
         rows.length === 0 ? (
           <HelperText>Nenhum bolo usa este ingrediente.</HelperText>
         ) : (
