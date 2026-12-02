@@ -1,0 +1,2 @@
+function e(e,t){let n=e=>{if(typeof e==`number`)return String(e).replace(`.`,`,`);let t=/^[=+\-@\t\r]/.test(e)?`'${e}`:e;return/[";\n\r]/.test(t)?`"${t.replace(/"/g,`""`)}"`:t};return`﻿`+[e,...t].map(e=>e.map(n).join(`;`)).join(`\r
+`)}export{e as t};
