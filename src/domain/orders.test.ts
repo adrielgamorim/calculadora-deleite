@@ -3,7 +3,7 @@ import type { Config } from "@models/Config";
 import type { Ingredient } from "@models/Ingredient";
 import type { Order } from "@models/Order";
 import { hydrateBundles, hydrateCakes, indexById } from "@domain/catalog";
-import { DEFAULT_CONFIG } from "@domain/pricing";
+import { calculateCakePrices, DEFAULT_CONFIG } from "@domain/pricing";
 import { legacySizes } from "@domain/sizes";
 import {
   addDays,
@@ -17,6 +17,7 @@ import {
   serializeOrder,
   suggestBundleItem,
   suggestCakeItem,
+  suggestSliceItem,
   toISODate,
   upcomingDeliveries,
   validateOrder,
@@ -58,6 +59,18 @@ describe("suggested items", () => {
       kind: "cake", refId: "c1", description: "Chocolate - Aro 15", quantity: 1, unitPrice: 35, unitCost: 20,
     });
     expect(suggestCakeItem(cake, size15, config, "ifood").unitPrice).toBe(43.75);
+  });
+
+  it("sells a slice at the slice price, with the slice packaging in the cost", () => {
+    const sliceConfig = { ...config, slicePackagingPrice: 1 };
+    const prices = calculateCakePrices(cake, sliceConfig, size15);
+    expect(suggestSliceItem(cake, size15, sliceConfig, "counter")).toEqual({
+      kind: "slice", refId: "c1", description: "Chocolate - fatia", quantity: 1,
+      unitPrice: prices.sellingSlicePrice, unitCost: prices.baseSliceWithPackaging,
+    });
+    // cost 15 / 8 slices + packaging 1
+    expect(prices.baseSliceWithPackaging).toBeCloseTo(15 / 8 + 1);
+    expect(suggestSliceItem(cake, size15, sliceConfig, "ifood").unitPrice).toBe(prices.ifoodSellingSlicePrice);
   });
 
   it("prices one bundle recipe with the margin", () => {

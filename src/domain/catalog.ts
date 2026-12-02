@@ -1,6 +1,6 @@
 import type { Bundle, BundleIngredient } from "@models/Bundle";
 import type { Cake, CakeBundle, CakeIngredient, EffectiveBundleIngredient } from "@models/Cake";
-import type { Ingredient } from "@models/Ingredient";
+import { isUnit, type Ingredient } from "@models/Ingredient";
 
 /**
  * Pure catalog functions: normalization of stored data (current and legacy formats),
@@ -54,7 +54,7 @@ export function normalizeIngredient(raw: Ingredient): Ingredient {
     unit: raw.unit,
     priceUpdatedAt: typeof raw.priceUpdatedAt === "string" ? raw.priceUpdatedAt : undefined,
     priceHistory: Array.isArray(raw.priceHistory)
-      ? raw.priceHistory.map(h => ({ price: toNumber(h?.price), quantity: toNumber(h?.quantity), date: String(h?.date ?? "") }))
+      ? raw.priceHistory.map(h => ({ price: toNumber(h?.price), quantity: toNumber(h?.quantity), unit: isUnit(h?.unit) ? h.unit : undefined, date: String(h?.date ?? "") }))
       : undefined,
   };
 }

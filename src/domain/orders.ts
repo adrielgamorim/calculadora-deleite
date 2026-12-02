@@ -26,6 +26,7 @@ export const CHANNEL_LABELS: Record<OrderChannel, string> = {
 
 export const ITEM_KIND_LABELS: Record<OrderItemKind, string> = {
   cake: "Bolo",
+  slice: "Fatia",
   bundle: "Conjunto",
   custom: "Outro",
 };
@@ -91,6 +92,19 @@ export function suggestCakeItem(cake: Cake, size: Size, config: Config, channel:
     quantity: 1,
     unitPrice: channel === "ifood" ? prices.ifoodSellingBasePrice : prices.sellingBasePrice,
     unitCost: prices.baseWithPackaging,
+  };
+}
+
+/** Slice item: practiced slice price (iFood price for the iFood channel); cost = slice cost + slice packaging. */
+export function suggestSliceItem(cake: Cake, size: Size, config: Config, channel: OrderChannel): OrderItem {
+  const prices = calculateCakePrices(cake, config, size);
+  return {
+    kind: "slice",
+    refId: cake.id,
+    description: `${cake.name} - fatia`,
+    quantity: 1,
+    unitPrice: channel === "ifood" ? prices.ifoodSellingSlicePrice : prices.sellingSlicePrice,
+    unitCost: prices.baseSliceWithPackaging,
   };
 }
 

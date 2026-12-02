@@ -239,6 +239,44 @@ describe("Sales page", () => {
     expect(within(totals).getByText("- R$ 16,75")).toBeTruthy();
   });
 
+  it("sells a slice at the slice price and re-prices it for iFood", async () => {
+    const user = userEvent.setup();
+    renderSales();
+    await screen.findByLabelText("Resumo do período");
+    await user.click(screen.getByRole("button", { name: /Novo Pedido/ }));
+    await user.type(screen.getByLabelText(/Cliente/), "Joana");
+
+    // cost 15 / 8 slices = 1,875 → ×2 = 3,75 + slice packaging 1 = 4,75; iFood 4,75 / 0,8 = 5,94
+    await user.selectOptions(screen.getByLabelText("Tipo do item 1"), "slice");
+    await user.selectOptions(screen.getByLabelText("Bolo do item 1"), "c1");
+    expect(screen.getByLabelText<HTMLInputElement>("Preço do item 1").value).toBe("4,75");
+    await user.selectOptions(screen.getByLabelText("Canal"), "ifood");
+    expect(screen.getByLabelText<HTMLInputElement>("Preço do item 1").value).toBe("5,94");
+
+    await user.click(screen.getByRole("button", { name: "Salvar Pedido" }));
+    await waitFor(() => expect(requests.addDocument).toHaveBeenCalled());
+    const [, saved] = vi.mocked(requests.addDocument).mock.calls.at(-1)!;
+    const [item] = (saved as unknown as { items: Array<Record<string, unknown>> }).items;
+    expect(item).toMatchObject({ kind: "slice", refId: "c1", description: "Chocolate - fatia", unitPrice: 5.94 });
+    expect(item.unitCost).toBeCloseTo(2.875);
+  });
+
+  it("keeps the link of an item whose kind this version does not know", async () => {
+    db.collections[Endpoints.orders][0].items = [{ kind: "future", refId: "c1", description: "Chocolate - mini", quantity: 1, unitPrice: 20 }];
+    const user = userEvent.setup();
+    renderSales();
+    await screen.findByLabelText("Resumo do período");
+    await user.selectOptions(screen.getByLabelText("Período"), "all");
+    const row = screen.getAllByText("1× Chocolate - mini").map(e => e.closest("tr")).find(Boolean)!;
+    await user.click(within(row).getAllByRole("button").at(-1)!);
+    await user.click(await screen.findByRole("button", { name: /Editar/ }));
+    await user.click(screen.getByRole("button", { name: "Salvar Alterações" }));
+
+    await waitFor(() => expect(requests.updateDocument).toHaveBeenCalled());
+    const [, , saved] = vi.mocked(requests.updateDocument).mock.calls.at(-1)!;
+    expect((saved as unknown as { items: unknown[] }).items[0]).toMatchObject({ kind: "custom", refId: "c1", description: "Chocolate - mini" });
+  });
+
   it("shows the saved description of an item whose cake was removed", async () => {
     db.collections[Endpoints.orders][0].items = [{ kind: "cake", refId: "gone", description: "Red Velvet - Aro 25", quantity: 1, unitPrice: 90 }];
     const user = userEvent.setup();

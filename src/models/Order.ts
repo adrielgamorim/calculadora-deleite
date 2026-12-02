@@ -1,6 +1,6 @@
 import type { Base } from "@models/Base";
 
-export type OrderItemKind = "cake" | "bundle" | "custom";
+export type OrderItemKind = "cake" | "slice" | "bundle" | "custom";
 export type OrderStatus = "pending" | "delivered" | "cancelled";
 export type OrderChannel = "counter" | "order" | "ifood" | "whatsapp" | "instagram" | "other";
 export type Fulfillment = "pickup" | "delivery";
@@ -8,7 +8,7 @@ export type PaymentMethod = "pix" | "cash" | "card" | "other";
 
 export interface OrderItem {
     kind: OrderItemKind;
-    /** Cake or bundle id (not set for custom items) */
+    /** Cake id (cake and slice items) or bundle id; not set for custom items */
     refId?: string;
     /** Snapshot of the name at sale time (e.g. "Chocolate - Aro 25", "Brigadeiro") */
     description: string;

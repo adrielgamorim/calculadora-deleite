@@ -1,17 +1,17 @@
-import type { Ingredient, PriceHistoryEntry } from "@models/Ingredient";
+import type { Ingredient, PriceHistoryEntry, Unit } from "@models/Ingredient";
 
 export const MAX_PRICE_HISTORY = 20;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Returns the ingredient to save. When the price or package quantity changed (or the
+ * Returns the ingredient to save. When the price, package quantity or unit changed (or the
  * ingredient is new), stamps `priceUpdatedAt` and pushes the previous price to the history.
  */
 export function applyPriceChange(previous: Ingredient | null, next: Ingredient, now: Date = new Date()): Ingredient {
   const stamp = now.toISOString();
   if (!previous) return { ...next, priceUpdatedAt: stamp, priceHistory: [] };
 
-  const changed = previous.price !== next.price || previous.quantity !== next.quantity;
+  const changed = previous.price !== next.price || previous.quantity !== next.quantity || previous.unit !== next.unit;
   if (!changed) {
     return { ...next, priceUpdatedAt: previous.priceUpdatedAt, priceHistory: previous.priceHistory };
   }
@@ -19,6 +19,7 @@ export function applyPriceChange(previous: Ingredient | null, next: Ingredient, 
   const entry: PriceHistoryEntry = {
     price: previous.price,
     quantity: previous.quantity,
+    unit: previous.unit,
     date: previous.priceUpdatedAt ?? "",
   };
   return {
@@ -26,6 +27,15 @@ export function applyPriceChange(previous: Ingredient | null, next: Ingredient, 
     priceUpdatedAt: stamp,
     priceHistory: [entry, ...(previous.priceHistory ?? [])].slice(0, MAX_PRICE_HISTORY),
   };
+}
+
+/**
+ * Unit of each history entry (newest first). Entries saved before units were recorded take
+ * the unit of the nearest newer entry that has one (the unit in use back then), else the current one.
+ */
+export function historyUnits(history: PriceHistoryEntry[], currentUnit: Unit): Unit[] {
+  let unit = currentUnit;
+  return history.map(entry => (unit = entry.unit ?? unit));
 }
 
 /** Whole days since an ISO date, or null when unknown. */

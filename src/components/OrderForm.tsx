@@ -26,6 +26,7 @@ import {
   orderTotals,
   suggestBundleItem,
   suggestCakeItem,
+  suggestSliceItem,
 } from "@domain/orders";
 import { normalizeName } from "@domain/catalog";
 import { formatPrice } from "@domain/pricing";
@@ -118,7 +119,9 @@ function itemDraft(item?: OrderItem): ItemDraft {
 function toItem(draft: ItemDraft): OrderItem {
   return {
     kind: draft.kind,
-    refId: draft.kind === "custom" ? undefined : draft.refId || undefined,
+    // Changing the kind clears refId; otherwise it is kept, so an item of a kind this version
+    // does not know (shown as "Outro") is saved back with its link to the cake/bundle
+    refId: draft.refId || undefined,
     description: draft.description,
     quantity: toNumberOr(draft.quantity, 0),
     unitPrice: toNumberOr(draft.unitPrice, NaN),
@@ -199,9 +202,10 @@ export function OrderForm({ initialValues, isEditing, cakes, bundles, sizesById,
   }
 
   function suggestItem(kind: OrderItemKind, refId: string, forChannel: OrderChannel): OrderItem | null {
-    if (kind === "cake") {
+    if (kind === "cake" || kind === "slice") {
       const option = cakeOptions.find(o => o.cake.id === refId);
-      return option ? suggestCakeItem(option.cake, option.size, config, forChannel) : null;
+      if (!option) return null;
+      return (kind === "cake" ? suggestCakeItem : suggestSliceItem)(option.cake, option.size, config, forChannel);
     }
     if (kind === "bundle") {
       const bundle = bundles.find(b => b.id === refId);
@@ -352,17 +356,17 @@ export function OrderForm({ initialValues, isEditing, cakes, bundles, sizesById,
               </Select>
             </Field>
             <Field>
-              {draft.kind === "custom" ? "Descrição" : draft.kind === "cake" ? "Bolo" : "Conjunto"}
+              {draft.kind === "custom" ? "Descrição" : draft.kind === "bundle" ? "Conjunto" : "Bolo"}
               {draft.kind === "custom" ? (
                 <Input aria-label={`Descrição do item ${index + 1}`} value={draft.description} onChange={e => updateItem(draft.key, { description: e.target.value })} placeholder="Ex: Brigadeiro" />
               ) : (
-                <Select aria-label={`${draft.kind === "cake" ? "Bolo" : "Conjunto"} do item ${index + 1}`} value={draft.refId} onChange={e => selectRef(draft, e.target.value)}>
+                <Select aria-label={`${draft.kind === "bundle" ? "Conjunto" : "Bolo"} do item ${index + 1}`} value={draft.refId} onChange={e => selectRef(draft, e.target.value)}>
                   <option value="" disabled>Selecione</option>
                   {/* Saved item whose cake/bundle no longer exists: keep showing what was sold */}
-                  {draft.refId && !(draft.kind === "cake" ? cakeOptions.some(o => o.cake.id === draft.refId) : bundleOptions.some(b => b.id === draft.refId)) && (
+                  {draft.refId && !(draft.kind !== "bundle" ? cakeOptions.some(o => o.cake.id === draft.refId) : bundleOptions.some(b => b.id === draft.refId)) && (
                     <option value={draft.refId}>{draft.description || "Item"} (removido)</option>
                   )}
-                  {draft.kind === "cake"
+                  {draft.kind !== "bundle"
                     ? cakeOptions.map(o => <option key={o.cake.id} value={o.cake.id}>{o.label}</option>)
                     : bundleOptions.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
                 </Select>
