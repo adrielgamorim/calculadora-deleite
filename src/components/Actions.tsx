@@ -25,7 +25,7 @@ export function Actions({ handleEdit, handleDelete, handleDuplicate, itemName }:
     return (
         <>
             <S.ActionsCell>
-                <S.ActionButton ref={buttonRef} onClick={openDialog}>
+                <S.ActionButton ref={buttonRef} onClick={openDialog} aria-label={itemName ? `Ações de ${itemName}` : "Ações"}>
                     <RiMoreFill size={24} />
                 </S.ActionButton>
             </S.ActionsCell>
@@ -33,9 +33,10 @@ export function Actions({ handleEdit, handleDelete, handleDuplicate, itemName }:
             <ActionsDialog
                 isOpen={isOpen}
                 onClose={closeDialog}
-                onEdit={() => void handleEdit?.()}
-                onDelete={() => void handleDelete?.()}
-                onDuplicate={handleDuplicate}
+                // Focus the row's trigger first, so a modal opened next returns focus to it
+                onEdit={() => { buttonRef.current?.focus(); void handleEdit?.(); }}
+                onDelete={() => { buttonRef.current?.focus(); void handleDelete?.(); }}
+                onDuplicate={handleDuplicate && (() => { buttonRef.current?.focus(); handleDuplicate(); })}
                 itemName={itemName}
                 anchorEl={buttonRef.current}
             />

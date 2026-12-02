@@ -58,7 +58,7 @@ export function Cakes() {
     setPageSize,
     canGoNext,
     canGoPrevious,
-  } = usePagination(data, { initialPageSize: 10 });
+  } = usePagination(data, { initialPageSize: 10, storageKey: "cakes.pageSize", resetKey: searchTerm });
   const confirmDelete = useModal();
   const formModal = useModal();
   const toast = useToastContext();

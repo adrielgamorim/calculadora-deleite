@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { normalizeName } from "@domain/catalog";
 
 /**
  * Custom hook to filter data based on a search term.
@@ -20,11 +21,11 @@ export function useSearch<T>(
   const [searchTerm, setSearchTerm] = useState("");
 
   const filteredData = useMemo(() => {
-    if (!searchTerm.trim()) {
+    // Case and accent insensitive: "acucar" finds "Açúcar"
+    const term = normalizeName(searchTerm);
+    if (!term) {
       return data;
     }
-
-    const lowerSearchTerm = searchTerm.toLowerCase();
 
     return data.filter((item) =>
       searchFields.some((field) => {
@@ -34,7 +35,7 @@ export function useSearch<T>(
           return false;
         }
 
-        return String(value).toLowerCase().includes(lowerSearchTerm);
+        return normalizeName(String(value)).includes(term);
       })
     );
   }, [data, searchTerm, searchFields]);

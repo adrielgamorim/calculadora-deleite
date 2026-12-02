@@ -17,10 +17,11 @@ Aplicação web para calcular custos e preços de bolos a partir de ingredientes
 - **Vendas / encomendas**: pedidos com vários itens (bolo ou conjunto com o preço da calculadora, ou item livre), cliente com autocompletar e opção de salvar, entrega/retirada, pagamento, próximas entregas, filtros e totais do período, lucro por pedido, **calendário** mensal, exportação em CSV e atalho para conversar no **WhatsApp**
 - **Clientes**: cadastro com telefone/WhatsApp, endereço e observações, total gasto, último pedido e histórico de pedidos
 - **Cardápio**: lista de preços por tamanho, pronta para imprimir ou salvar em PDF
-- **Visão geral**: vendas do mês (faturamento vs. mês anterior, lucro, ticket médio, a receber, mais vendidos, por canal) e métricas do catálogo: bolos de maior custo, ingredientes e conjuntos mais usados, distribuição por tamanho
+- **Visão geral**: vendas do mês (faturamento vs. mês anterior, lucro, ticket médio, a receber, mais vendidos, por canal) e métricas do catálogo: bolos de maior custo, ingredientes e conjuntos mais usados, distribuição por tamanho e gráfico do custo de produção por bolo (ingredientes x custos indiretos)
 - **Migração de dados**: converte dados antigos para o formato atual, com backup obrigatório (Configurações → Manutenção de dados)
 - **Autenticação Google** com contas autorizadas, garantida pelas regras de segurança do Firestore
 - **PWA**: instalável e funciona offline (cache do Firestore no navegador)
+- **Usabilidade**: calculadora em cartões no celular, colunas e tamanho de página lembrados no navegador, tabelas e modais acessíveis pelo teclado, páginas carregadas sob demanda
 
 ## 🛠️ Tecnologias
 
@@ -99,7 +100,7 @@ Exemplo: custo R$ 18, CMV 40%, embalagem R$ 5, iFood 20% → convertido R$ 45 �
 
 ## 📝 Licença
 
-Este projeto é privado e de uso exclusivo da Calculadora D'Leite.
+Uso privado: todos os direitos reservados (veja `LICENSE`). Este projeto é de uso exclusivo da Calculadora D'Leite; o repositório estar visível não concede permissão de uso, cópia ou distribuição.
 
 ## 👥 Autor
 

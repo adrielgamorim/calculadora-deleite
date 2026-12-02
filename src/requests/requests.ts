@@ -1,11 +1,27 @@
 import { db } from "@helpers/service";
-import { collection, getDoc, getDocs, doc, setDoc, deleteDoc, addDoc, writeBatch, deleteField } from "firebase/firestore";
+import { collection, getDoc, getDocs, doc, setDoc, deleteDoc, addDoc, writeBatch, deleteField, onSnapshot } from "firebase/firestore";
 import type { Base } from "@models/Base";
 
 export async function getDocuments<T>(collectionName: string): Promise<T[]> {
   const collectionRef = collection(db, collectionName);
   const snapshot = await getDocs(collectionRef);
   return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as T[];
+}
+
+/**
+ * Listens to a whole collection: `onData` gets every document now and again after each
+ * change. After the first load Firestore only reads (and bills) the changed documents.
+ */
+export function subscribeDocuments<T>(
+  collectionName: string,
+  onData: (docs: T[]) => void,
+  onError: (error: Error) => void
+): () => void {
+  return onSnapshot(
+    collection(db, collectionName),
+    snapshot => onData(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as T[]),
+    onError
+  );
 }
 
 export async function getDocumentById<T>(collectionName: string, id: string): Promise<T | null> {

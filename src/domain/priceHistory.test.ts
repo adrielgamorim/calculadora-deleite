@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Ingredient } from "@models/Ingredient";
-import { MAX_PRICE_HISTORY, applyPriceChange, daysSince, describeAge, isPriceStale } from "@domain/priceHistory";
+import { MAX_PRICE_HISTORY, applyPriceChange, daysSince, describeAge, historyUnits, isPriceStale } from "@domain/priceHistory";
 
 const now = new Date("2026-12-01T12:00:00Z");
 const base: Ingredient = { id: "i", name: "Farinha", price: 6, quantity: 1, unit: "kg", priceUpdatedAt: "2026-10-01T12:00:00Z", priceHistory: [] };
@@ -20,7 +20,7 @@ describe("applyPriceChange", () => {
   it("pushes the previous price when the price or package changes", () => {
     const saved = applyPriceChange(base, { ...base, price: 7.5 }, now);
     expect(saved.priceUpdatedAt).toBe(now.toISOString());
-    expect(saved.priceHistory).toEqual([{ price: 6, quantity: 1, date: "2026-10-01T12:00:00Z" }]);
+    expect(saved.priceHistory).toEqual([{ price: 6, quantity: 1, unit: "kg", date: "2026-10-01T12:00:00Z" }]);
 
     const again = applyPriceChange(saved, { ...saved, quantity: 5 }, now);
     expect(again.priceHistory?.map(h => h.price)).toEqual([7.5, 6]);
@@ -34,7 +34,13 @@ describe("applyPriceChange", () => {
 
   it("records legacy prices without date", () => {
     const legacy = { ...base, priceUpdatedAt: undefined, priceHistory: undefined };
-    expect(applyPriceChange(legacy, { ...legacy, price: 8 }, now).priceHistory).toEqual([{ price: 6, quantity: 1, date: "" }]);
+    expect(applyPriceChange(legacy, { ...legacy, price: 8 }, now).priceHistory).toEqual([{ price: 6, quantity: 1, unit: "kg", date: "" }]);
+  });
+
+  it("records a unit change, even with the same price and quantity", () => {
+    const saved = applyPriceChange(base, { ...base, unit: "g" }, now);
+    expect(saved.priceUpdatedAt).toBe(now.toISOString());
+    expect(saved.priceHistory).toEqual([{ price: 6, quantity: 1, unit: "kg", date: "2026-10-01T12:00:00Z" }]);
   });
 });
 
@@ -46,5 +52,17 @@ describe("staleness", () => {
     expect(isPriceStale({ ...base, priceUpdatedAt: undefined }, 90, now)).toBe(true);
     expect(describeAge(undefined, now)).toBe("sem data");
     expect(describeAge(now.toISOString(), now)).toBe("hoje");
+  });
+});
+
+describe("historyUnits", () => {
+  it("gives legacy entries the unit of the nearest newer recorded entry", () => {
+    const history = [
+      { price: 7, quantity: 1, unit: "g" as const, date: "" },
+      { price: 6, quantity: 1, unit: "kg" as const, date: "" },
+      { price: 5, quantity: 1, date: "" },
+    ];
+    expect(historyUnits(history, "un")).toEqual(["g", "kg", "kg"]);
+    expect(historyUnits([{ price: 5, quantity: 1, date: "" }], "l")).toEqual(["l"]);
   });
 });

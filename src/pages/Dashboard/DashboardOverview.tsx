@@ -5,6 +5,7 @@ import { computeOverview } from "@domain/overview";
 import { sizeName } from "@domain/sizes";
 import { Skeleton } from "@components/atoms/Skeleton";
 import { SalesOverview } from "./SalesOverview";
+import { CostChart } from "@components/CostChart";
 import * as S from "./DashboardOverview.styled";
 
 export function DashboardOverview() {
@@ -14,7 +15,7 @@ export function DashboardOverview() {
     () => computeOverview(cakes, ingredients, bundles, sizes, config),
     [cakes, ingredients, bundles, sizes, config]
   );
-  const { averageCost, topCakes, mostUsedIngredients, mostUsedBundles, costRange, sizeDistribution } = stats;
+  const { averageCost, topCakes, mostUsedIngredients, mostUsedBundles, costRange, sizeDistribution, costComposition } = stats;
 
   if (loading) {
     return (
@@ -59,6 +60,19 @@ export function DashboardOverview() {
       </S.MetricsSection>
 
       {/* Content Section */}
+      <S.StatsBox>
+        <h2>Custo de produção por bolo</h2>
+        <CostChart
+          rows={costComposition.map(c => ({
+            key: c.cake.id ?? c.cake.name,
+            label: `${c.cake.name} - ${sizeName(c.sizeId, sizesById)}`,
+            ingredients: c.ingredients,
+            indirect: c.indirect,
+            total: c.total,
+          }))}
+        />
+      </S.StatsBox>
+
       <S.ContentSection>
         {/* Top 3 Cakes */}
         <S.StatsBox>

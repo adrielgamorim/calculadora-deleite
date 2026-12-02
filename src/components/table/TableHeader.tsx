@@ -1,5 +1,5 @@
 import { IoArrowDown, IoArrowUp } from 'react-icons/io5';
-import { StyledTableHeader, SortIcon } from './TableHeader.styled';
+import { StyledTableHeader, SortIcon, SortButton } from './TableHeader.styled';
 
 export interface Column<T = unknown> {
   key?: keyof T;
@@ -31,14 +31,21 @@ export function TableHeader<T>({
   }
 
   return (
-    <StyledTableHeader 
+    <StyledTableHeader
       onClick={handleClick}
       $isSortable={isSortable}
       $width={width}
-      role={isSortable ? 'columnheader button' : 'columnheader'}
-      aria-sort={isCurrentSort ? sortDirection : undefined}
+      scope="col"
+      aria-sort={isSortable ? (isCurrentSort ? sortDirection : 'none') : undefined}
     >
-      <span>{column.label}</span>
+      {isSortable ? (
+        // A real button: reachable with Tab and activated with Enter/Space
+        <SortButton type="button" onClick={e => { e.stopPropagation(); handleClick(); }}>
+          {column.label}
+        </SortButton>
+      ) : (
+        <span>{column.label}</span>
+      )}
       {isSortable && isCurrentSort && (
         <SortIcon $active={isCurrentSort}>
           {isCurrentSort && sortDirection === 'ascending' ? (

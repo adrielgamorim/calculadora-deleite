@@ -45,7 +45,14 @@ export const helpers = {
     const link = document.createElement("a");
     link.href = url;
     link.download = fileName;
+    link.style.display = "none";
+    // Firefox needs the link in the document, and revoking the URL right after the click
+    // can cancel the download (Safari/iOS): clean up a bit later
+    document.body.appendChild(link);
     link.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => {
+      link.remove();
+      URL.revokeObjectURL(url);
+    }, 1000);
   },
 };

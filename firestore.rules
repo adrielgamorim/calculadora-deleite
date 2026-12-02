@@ -23,14 +23,76 @@ service cloud.firestore {
       allow list, write: if false;
     }
 
-    // App data: only authorized users
-    match /ingredients/{id} { allow read, write: if isAuthorized(); }
-    match /bundles/{id}     { allow read, write: if isAuthorized(); }
-    match /cakes/{id}       { allow read, write: if isAuthorized(); }
-    match /sizes/{id}       { allow read, write: if isAuthorized(); }
-    match /config/{id}      { allow read, write: if isAuthorized(); }
-    match /orders/{id}      { allow read, write: if isAuthorized(); }
-    match /customers/{id}   { allow read, write: if isAuthorized(); }
+    // Format checks for saved documents. Fields are optional (documents saved by older
+    // versions of the app must stay editable), but when present they must have the right
+    // type, so a bug or a hand-made request cannot save data that breaks the screens.
+    // null counts as missing (old documents may have it; the app reads it as empty).
+    function absent(d, f)         { return !(f in d) || d[f] == null; }
+    function optString(d, f, max) { return absent(d, f) || (d[f] is string && d[f].size() <= max); }
+    function optNumber(d, f)      { return absent(d, f) || d[f] is number; }
+    function optBool(d, f)        { return absent(d, f) || d[f] is bool; }
+    function optList(d, f, max)   { return absent(d, f) || (d[f] is list && d[f].size() <= max); }
+    function optIn(d, f, values)  { return absent(d, f) || d[f] in values; }
+    function baseDoc(d)           { return d.size() <= 40 && optString(d, 'name', 300); }
+
+    function validIngredient(d) {
+      return baseDoc(d) && optNumber(d, 'price') && optNumber(d, 'quantity')
+        && optString(d, 'unit', 10) && optString(d, 'priceUpdatedAt', 40) && optList(d, 'priceHistory', 50);
+    }
+    function validBundle(d) { return baseDoc(d) && optList(d, 'ingredients', 200); }
+    function validCake(d) {
+      return baseDoc(d) && optString(d, 'frame', 200) && optNumber(d, 'prepMinutes')
+        && optList(d, 'ingredients', 200) && optList(d, 'bundles', 100);
+    }
+    function validSize(d) { return baseDoc(d) && optNumber(d, 'slices') && optNumber(d, 'packagingPrice'); }
+    function validConfig(d) {
+      return baseDoc(d) && optNumber(d, 'conversionRate') && optNumber(d, 'ifoodTax')
+        && optNumber(d, 'slicePackagingPrice') && optNumber(d, 'laborCostPerHour')
+        && optNumber(d, 'overheadPercentage') && optNumber(d, 'wastePercentage')
+        && optNumber(d, 'priceStaleDays') && optString(d, 'roundingStrategy', 20);
+    }
+    function validOrder(d) {
+      return baseDoc(d) && optList(d, 'items', 200)
+        && optIn(d, 'status', ['pending', 'delivered', 'cancelled'])
+        && optIn(d, 'channel', ['counter', 'order', 'ifood', 'whatsapp', 'instagram', 'other'])
+        && optIn(d, 'fulfillment', ['pickup', 'delivery'])
+        && optNumber(d, 'deliveryFee') && optNumber(d, 'discount') && optNumber(d, 'marketplaceFee')
+        && optBool(d, 'paid') && optString(d, 'orderDate', 10) && optString(d, 'dueDate', 10)
+        && optString(d, 'customerPhone', 40) && optString(d, 'address', 1000) && optString(d, 'notes', 5000);
+    }
+    function validCustomer(d) {
+      return baseDoc(d) && optString(d, 'phone', 40) && optString(d, 'address', 1000) && optString(d, 'notes', 5000);
+    }
+
+    // App data: only authorized users; writes must pass the format checks
+    match /ingredients/{id} {
+      allow read, delete: if isAuthorized();
+      allow create, update: if isAuthorized() && validIngredient(request.resource.data);
+    }
+    match /bundles/{id} {
+      allow read, delete: if isAuthorized();
+      allow create, update: if isAuthorized() && validBundle(request.resource.data);
+    }
+    match /cakes/{id} {
+      allow read, delete: if isAuthorized();
+      allow create, update: if isAuthorized() && validCake(request.resource.data);
+    }
+    match /sizes/{id} {
+      allow read, delete: if isAuthorized();
+      allow create, update: if isAuthorized() && validSize(request.resource.data);
+    }
+    match /config/{id} {
+      allow read, delete: if isAuthorized();
+      allow create, update: if isAuthorized() && validConfig(request.resource.data);
+    }
+    match /orders/{id} {
+      allow read, delete: if isAuthorized();
+      allow create, update: if isAuthorized() && validOrder(request.resource.data);
+    }
+    match /customers/{id} {
+      allow read, delete: if isAuthorized();
+      allow create, update: if isAuthorized() && validCustomer(request.resource.data);
+    }
 
     // Anything else is denied by default
   }

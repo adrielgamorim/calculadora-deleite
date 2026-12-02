@@ -1,9 +1,9 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import styled from "styled-components";
-import { useOrdersQuery } from "@hooks/useCatalog";
-import { formatPrice } from "@domain/pricing";
-import { CHANNEL_LABELS, toISODate } from "@domain/orders";
+import { useConfigQuery, useOrdersQuery } from "@hooks/useCatalog";
+import { DEFAULT_CONFIG, formatPrice } from "@domain/pricing";
+import { CHANNEL_LABELS, toISODate, withDefaultMarketplaceFee } from "@domain/orders";
 import { computeSalesStats, monthRange, percentChange, receivable } from "@domain/salesStats";
 import { Skeleton } from "@components/atoms/Skeleton";
 import * as S from "./DashboardOverview.styled";
@@ -28,16 +28,17 @@ const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "jul
 /** Sales of the current month (Visão Geral). */
 export function SalesOverview() {
   const { data: orders, isPending, error } = useOrdersQuery();
+  const ifoodTax = (useConfigQuery().data ?? DEFAULT_CONFIG).ifoodTax;
   const today = toISODate(new Date());
 
   const { current, previous, toReceive } = useMemo(() => {
-    const list = orders ?? [];
+    const list = withDefaultMarketplaceFee(orders ?? [], ifoodTax);
     return {
       current: computeSalesStats(list, monthRange(today)),
       previous: computeSalesStats(list, monthRange(today, -1)),
       toReceive: receivable(list),
     };
-  }, [orders, today]);
+  }, [orders, today, ifoodTax]);
 
   const month = MONTHS[Number(today.slice(5, 7)) - 1];
   const change = percentChange(current.revenue, previous.revenue);

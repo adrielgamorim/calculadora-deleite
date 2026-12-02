@@ -52,6 +52,7 @@ describe("computeOverview", () => {
     expect(stats.mostUsedIngredients.find(i => i.ingredient.id === "milk")?.count).toBe(1);
     expect(stats.mostUsedBundles).toEqual([{ bundle: bundles[0], count: 2 }]);
     expect(stats.sizeDistribution.map(d => [d.size.name, d.count])).toEqual([["Aro 15", 2], ["Aro 25", 1], ["Aro 35", 0]]);
+    expect(stats.costComposition.map(c => [c.cake.id, c.ingredients, c.indirect])).toEqual([["a", 15, 0], ["c", 10, 0], ["b", 6, 0]]);
   });
 
   it("handles an empty catalog", () => {

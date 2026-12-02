@@ -1,5 +1,6 @@
 import { IoChevronBack, IoChevronForward } from "react-icons/io5";
 import * as S from "./Pagination.styled";
+import { DEFAULT_PAGE_SIZE_OPTIONS } from "@hooks/usePagination";
 
 export interface PaginationProps {
   currentPage: number;
@@ -13,7 +14,6 @@ export interface PaginationProps {
   pageSizeOptions?: number[];
 }
 
-const DEFAULT_PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
 /**
  * Pagination component with page controls and page size selector.

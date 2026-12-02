@@ -12,6 +12,8 @@ export interface OverviewStats {
   mostUsedBundles: Array<{ bundle: Bundle; count: number }>;
   costRange: { min: number; max: number; diff: number };
   sizeDistribution: Array<{ size: Size; count: number; percentage: number }>;
+  /** Cost composition of the most expensive cakes (for the chart) */
+  costComposition: Array<{ cake: Cake; sizeId: string; ingredients: number; indirect: number; total: number }>;
 }
 
 function topByCount<T extends { id?: string }>(counts: Map<string, number>, items: T[], limit: number) {
@@ -33,7 +35,8 @@ export function computeOverview(
   sizes: Size[],
   config: Config
 ): OverviewStats {
-  const costs = cakes.map(cake => ({ cake, cost: calculateCakeCost(cake, config).total }));
+  const breakdowns = cakes.map(cake => ({ cake, breakdown: calculateCakeCost(cake, config) }));
+  const costs = breakdowns.map(({ cake, breakdown }) => ({ cake, cost: breakdown.total }));
   const values = costs.map(c => c.cost);
   const min = values.length ? Math.min(...values) : 0;
   const max = values.length ? Math.max(...values) : 0;
@@ -58,6 +61,16 @@ export function computeOverview(
     mostUsedIngredients: topByCount(ingredientUsage, ingredients, 3).map(({ item, count }) => ({ ingredient: item, count })),
     mostUsedBundles: topByCount(bundleUsage, bundles, 3).map(({ item, count }) => ({ bundle: item, count })),
     costRange: { min, max, diff: max - min },
+    costComposition: [...breakdowns]
+      .sort((a, b) => b.breakdown.total - a.breakdown.total)
+      .slice(0, 8)
+      .map(({ cake, breakdown }) => ({
+        cake,
+        sizeId: cake.frame,
+        ingredients: breakdown.ingredients,
+        indirect: breakdown.total - breakdown.ingredients,
+        total: breakdown.total,
+      })),
     sizeDistribution: sizes.map(size => {
       const count = cakes.filter(c => c.frame === size.id).length;
       return { size, count, percentage: (count / total) * 100 };

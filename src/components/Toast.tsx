@@ -31,8 +31,9 @@ export function Toast({ id, message, type, onClose, duration }: ToastProps) {
   };
 
   return (
-    <S.ToastWrapper $variant={type}>
-      <S.Icon>{icons[type]}</S.Icon>
+    // Errors interrupt the screen reader (alert); the others wait for a pause (status)
+    <S.ToastWrapper $variant={type} role={type === "error" ? "alert" : "status"}>
+      <S.Icon aria-hidden>{icons[type]}</S.Icon>
       <S.Message>{message}</S.Message>
       <S.CloseButton onClick={() => onClose(id)} aria-label="Fechar">
         ×

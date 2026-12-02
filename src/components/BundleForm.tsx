@@ -77,7 +77,7 @@ export function BundleForm({
                     value={getIngredientOptionsForSelect().filter(opt => selectedIngredientIds.includes(opt.value))}
                     onChange={handleOptionsChange}
                     isMulti
-                    id="bundle-ingredients"
+                    inputId="bundle-ingredients"
                     placeholder="Selecione"
                     menuPortalTarget={document.body}
                     styles={{ menuPortal: (base) => ({ ...base, zIndex: 9999 }) }}

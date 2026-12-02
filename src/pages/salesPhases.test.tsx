@@ -14,6 +14,10 @@ const db = vi.hoisted(() => {
 vi.mock("@requests/requests", () => ({
   getDocuments: vi.fn((name: string) => Promise.resolve(structuredClone(db.collections[name] ?? []))),
   getDocumentById: vi.fn(),
+  subscribeDocuments: vi.fn((name: string, onData: (docs: unknown[]) => void) => {
+    onData(structuredClone(db.collections[name] ?? []));
+    return () => undefined;
+  }),
   addDocument: vi.fn(() => Promise.resolve("new-id")),
   updateDocument: vi.fn(() => Promise.resolve()),
   deleteDocument: vi.fn(() => Promise.resolve()),

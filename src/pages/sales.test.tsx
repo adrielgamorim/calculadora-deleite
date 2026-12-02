@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
@@ -13,6 +13,10 @@ const db = vi.hoisted(() => {
 vi.mock("@requests/requests", () => ({
   getDocuments: vi.fn((name: string) => Promise.resolve(structuredClone(db.collections[name] ?? []))),
   getDocumentById: vi.fn(),
+  subscribeDocuments: vi.fn((name: string, onData: (docs: unknown[]) => void) => {
+    onData(structuredClone(db.collections[name] ?? []));
+    return () => undefined;
+  }),
   addDocument: vi.fn((name: string) => Promise.resolve(name === "/customers/" ? "customer-1" : "order-1")),
   updateDocument: vi.fn(() => Promise.resolve()),
   deleteDocument: vi.fn(() => Promise.resolve()),
@@ -80,6 +84,21 @@ afterEach(() => {
 });
 
 describe("Sales page", () => {
+  it("shows orders changed elsewhere as soon as the listener reports them", async () => {
+    renderSales();
+    const upcoming = await screen.findByRole("region", { name: "Próximas entregas" });
+    expect(within(upcoming).queryByText("Eva")).toBeNull();
+
+    const onOrders = vi.mocked(requests.subscribeDocuments).mock.calls.find(([name]) => name === Endpoints.orders)![1];
+    act(() => onOrders([
+      ...structuredClone(db.collections[Endpoints.orders]),
+      { ...baseOrder, id: "o5", name: "Eva", dueDate: "2026-12-03", status: "pending",
+        items: [{ kind: "custom", description: "Torta", quantity: 1, unitPrice: 80 }] },
+    ]));
+    expect(await within(upcoming).findByText("Eva")).toBeTruthy();
+    expect(requests.subscribeDocuments).toHaveBeenCalledTimes(2); // orders + customers, once each
+  });
+
   it("shows upcoming deliveries with a WhatsApp link and marks one as delivered", async () => {
     const user = userEvent.setup();
     renderSales();
@@ -214,6 +233,48 @@ describe("Sales page", () => {
     await user.selectOptions(screen.getByLabelText("Canal"), "ifood");
     expect(screen.getByLabelText<HTMLInputElement>("Preço do item 1").value).toBe("43,75");
     expect(screen.getByLabelText<HTMLInputElement>("Preço do item 2").value).toBe("40");
+    // The iFood commission (20% of 83,75) is shown and not counted as profit
+    const totals = screen.getByLabelText("Totais do pedido");
+    expect(within(totals).getByText("Comissão iFood (20%)")).toBeTruthy();
+    expect(within(totals).getByText("- R$ 16,75")).toBeTruthy();
+  });
+
+  it("sells a slice at the slice price and re-prices it for iFood", async () => {
+    const user = userEvent.setup();
+    renderSales();
+    await screen.findByLabelText("Resumo do período");
+    await user.click(screen.getByRole("button", { name: /Novo Pedido/ }));
+    await user.type(screen.getByLabelText(/Cliente/), "Joana");
+
+    // cost 15 / 8 slices = 1,875 → ×2 = 3,75 + slice packaging 1 = 4,75; iFood 4,75 / 0,8 = 5,94
+    await user.selectOptions(screen.getByLabelText("Tipo do item 1"), "slice");
+    await user.selectOptions(screen.getByLabelText("Bolo do item 1"), "c1");
+    expect(screen.getByLabelText<HTMLInputElement>("Preço do item 1").value).toBe("4,75");
+    await user.selectOptions(screen.getByLabelText("Canal"), "ifood");
+    expect(screen.getByLabelText<HTMLInputElement>("Preço do item 1").value).toBe("5,94");
+
+    await user.click(screen.getByRole("button", { name: "Salvar Pedido" }));
+    await waitFor(() => expect(requests.addDocument).toHaveBeenCalled());
+    const [, saved] = vi.mocked(requests.addDocument).mock.calls.at(-1)!;
+    const [item] = (saved as unknown as { items: Array<Record<string, unknown>> }).items;
+    expect(item).toMatchObject({ kind: "slice", refId: "c1", description: "Chocolate - fatia", unitPrice: 5.94 });
+    expect(item.unitCost).toBeCloseTo(2.875);
+  });
+
+  it("keeps the link of an item whose kind this version does not know", async () => {
+    db.collections[Endpoints.orders][0].items = [{ kind: "future", refId: "c1", description: "Chocolate - mini", quantity: 1, unitPrice: 20 }];
+    const user = userEvent.setup();
+    renderSales();
+    await screen.findByLabelText("Resumo do período");
+    await user.selectOptions(screen.getByLabelText("Período"), "all");
+    const row = screen.getAllByText("1× Chocolate - mini").map(e => e.closest("tr")).find(Boolean)!;
+    await user.click(within(row).getAllByRole("button").at(-1)!);
+    await user.click(await screen.findByRole("button", { name: /Editar/ }));
+    await user.click(screen.getByRole("button", { name: "Salvar Alterações" }));
+
+    await waitFor(() => expect(requests.updateDocument).toHaveBeenCalled());
+    const [, , saved] = vi.mocked(requests.updateDocument).mock.calls.at(-1)!;
+    expect((saved as unknown as { items: unknown[] }).items[0]).toMatchObject({ kind: "custom", refId: "c1", description: "Chocolate - mini" });
   });
 
   it("shows the saved description of an item whose cake was removed", async () => {

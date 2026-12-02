@@ -15,6 +15,10 @@ const db = vi.hoisted(() => {
 vi.mock("@requests/requests", () => ({
   getDocuments: vi.fn((name: string) => Promise.resolve(structuredClone(db.collections[name] ?? []))),
   getDocumentById: vi.fn(),
+  subscribeDocuments: vi.fn((name: string, onData: (docs: unknown[]) => void) => {
+    onData(structuredClone(db.collections[name] ?? []));
+    return () => undefined;
+  }),
   addDocument: vi.fn(() => Promise.resolve("new-id")),
   updateDocument: vi.fn(() => Promise.resolve()),
   deleteDocument: vi.fn(() => Promise.resolve()),
@@ -37,6 +41,7 @@ import { Cakes } from "@pages/Cakes";
 import { Bundles } from "@pages/Bundles";
 import { Ingredients } from "@pages/Ingredients";
 import { DataMigration } from "@components/DataMigration";
+import { ConfigModal } from "@components/ConfigModal";
 import { Sizes } from "@pages/Sizes";
 import { Menu } from "@pages/Menu";
 import { DashboardCalculator } from "@pages/Dashboard/DashboardCalculator";
@@ -270,8 +275,12 @@ describe("Data migration", () => {
     const migrate = screen.getByRole("button", { name: /2\. Migrar 6 documento/ });
     expect((migrate as HTMLButtonElement).disabled).toBe(true);
 
-    await user.click(screen.getByRole("button", { name: /Baixar backup/ }));
-    expect(click).toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "1. Baixar backup (JSON)" }));
+    await waitFor(() => expect(click).toHaveBeenCalled());
+    // The backup has every collection, sales and customers included
+    expect(requests.getDocuments).toHaveBeenCalledWith(Endpoints.orders);
+    expect(requests.getDocuments).toHaveBeenCalledWith(Endpoints.customers);
+    await waitFor(() => expect((migrate as HTMLButtonElement).disabled).toBe(false));
     await user.click(migrate);
     await user.click(screen.getByRole("button", { name: "Confirmar migração" }));
 
@@ -369,6 +378,12 @@ describe("Calculator", () => {
     await user.type(screen.getByLabelText(/Novo preço/), "10");
     // milk 400ml: +2,00 cost → +4,00 price
     expect(await screen.findByText("+ R$ 4,00")).toBeTruthy();
+
+    // A negative price is reported, not shown as "no cake uses it"
+    await user.clear(screen.getByLabelText(/Novo preço/));
+    await user.type(screen.getByLabelText(/Novo preço/), "-5");
+    expect(screen.getByText("Informe um preço válido (0 ou mais).")).toBeTruthy();
+    expect(screen.queryByText("Nenhum bolo usa este ingrediente.")).toBeNull();
   });
 });
 
@@ -409,5 +424,29 @@ describe("Ingredient price history", () => {
     const saved = vi.mocked(requests.updateDocument).mock.calls[0][2] as Record<string, unknown>;
     expect(saved).toMatchObject({ name: "Farinha", price: 7.5, priceHistory: [{ price: 6, quantity: 1, date: "" }] });
     expect(typeof saved.priceUpdatedAt).toBe("string");
+  });
+});
+
+describe("Config modal", () => {
+  it("reports an invalid number instead of keeping the old value, and saves only once on a double click", async () => {
+    db.collections = { [Endpoints.config]: [] }; // no config document yet
+    let resolveAdd: (id: string) => void = () => undefined;
+    vi.mocked(requests.addDocument).mockImplementationOnce(() => new Promise<string>(resolve => { resolveAdd = resolve; }));
+    const user = userEvent.setup();
+    renderPage(<ConfigModal isOpen onClose={() => undefined} />);
+
+    const ifood = await screen.findByLabelText("Taxa do iFood (%)");
+    await user.clear(ifood);
+    await user.type(ifood, "abc");
+    await user.click(screen.getByRole("button", { name: "Salvar Configurações" }));
+    expect(await screen.findByText("Taxa do iFood (%): valor inválido.")).toBeTruthy();
+    expect(requests.addDocument).not.toHaveBeenCalled();
+
+    await user.clear(ifood);
+    await user.type(ifood, "20");
+    await user.dblClick(screen.getByRole("button", { name: "Salvar Configurações" }));
+    resolveAdd("cfg");
+    await screen.findByText("Configurações salvas com sucesso!");
+    expect(requests.addDocument).toHaveBeenCalledTimes(1);
   });
 });

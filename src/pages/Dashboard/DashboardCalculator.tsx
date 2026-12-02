@@ -13,6 +13,7 @@ import { useCatalog } from "@hooks/useCatalog";
 import { helpers } from "@helpers/helpers";
 import { calculateCakePrices, formatPrice, roundUpToCents, validateConfig } from "@domain/pricing";
 import { toCsv } from "@domain/csv";
+import styled from "styled-components";
 import * as Page from "@components/PageLayout.styled";
 import * as Table from "@components/table";
 
@@ -51,7 +52,65 @@ const defaultVisibleColumns = [
   'ifoodSellingSlicePrice',
 ];
 
+/**
+ * On narrow screens each row becomes a card: the first column (name) is the card title and
+ * the other cells show "label: value", instead of a wide table with horizontal scrolling.
+ */
+const ResponsiveTable = styled.div`
+  @media (max-width: 640px) {
+    width: 100%;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+
+    table, tbody, tr, td { display: block; width: 100%; }
+    thead { display: none; }
+
+    tr {
+      margin-bottom: ${props => props.theme.spacing.sm};
+      padding: ${props => props.theme.spacing.sm} ${props => props.theme.spacing.md};
+      border: 1px solid ${props => props.theme.colors.border};
+      border-radius: 8px;
+      background: ${props => props.theme.colors.surface};
+    }
+
+    td {
+      display: flex;
+      justify-content: space-between;
+      gap: ${props => props.theme.spacing.md};
+      padding: 2px 0;
+      border: none;
+      text-align: right;
+    }
+
+    td::before {
+      content: attr(data-label);
+      text-align: left;
+      opacity: 0.75;
+    }
+
+    td:first-child {
+      font-weight: 600;
+      text-align: left;
+      &::before { content: none; }
+    }
+  }
+`;
+
+/** Sorting control for the card layout (the table header with sort buttons is hidden there) */
+const MobileSort = styled.div`
+  display: none;
+
+  @media (max-width: 640px) {
+    display: flex;
+    align-items: center;
+    gap: ${props => props.theme.spacing.sm};
+    margin-bottom: ${props => props.theme.spacing.sm};
+  }
+`;
+
 const columnFilterOptions = columns.map(c => ({ key: c.key, label: c.label }));
+const columnKeys: string[] = columns.map(c => c.key);
 
 function formatCell(row: PriceRow, key: keyof PriceRow): string {
   if (key === "name" || key === "sizeName" || key === "id") return row[key];
@@ -63,7 +122,7 @@ export function DashboardCalculator() {
   const [showSimulator, setShowSimulator] = useState(false);
   const toast = useToastContext();
 
-  const { visibleColumns, toggleColumn, isColumnVisible } = useColumnVisibility(defaultVisibleColumns);
+  const { visibleColumns, toggleColumn, isColumnVisible } = useColumnVisibility(defaultVisibleColumns, "calculator.columns", columnKeys);
 
   const configErrors = useMemo(() => validateConfig(config), [config]);
 
@@ -128,7 +187,7 @@ export function DashboardCalculator() {
     }
 
     return (
-      <Table.TableContainer>
+      <ResponsiveTable as={Table.TableContainer}>
         <table>
           <thead>
             <Table.TableRow>
@@ -147,13 +206,13 @@ export function DashboardCalculator() {
             {data.map(row => (
               <Table.TableRow key={row.id}>
                 {shownColumns.map(col => (
-                  <td key={col.key}>{formatCell(row, col.key)}</td>
+                  <td key={col.key} data-label={col.label}>{formatCell(row, col.key)}</td>
                 ))}
               </Table.TableRow>
             ))}
           </tbody>
         </table>
-      </Table.TableContainer>
+      </ResponsiveTable>
     );
   }
 
@@ -184,6 +243,25 @@ export function DashboardCalculator() {
           />
         </Page.PageActions>
       </Page.PageHeader>
+
+      {prices.length > 0 && (
+        <MobileSort>
+          <label htmlFor="calc-sort">Ordenar por</label>
+          <select
+            id="calc-sort"
+            value={(sortColumn as string | null) ?? ""}
+            onChange={e => e.target.value && handleSort(e.target.value as keyof PriceRow)}
+          >
+            <option value="">Padrão</option>
+            {shownColumns.map(col => <option key={col.key} value={col.key}>{col.label}</option>)}
+          </select>
+          {sortColumn && (
+            <button type="button" onClick={() => handleSort(sortColumn)} aria-label="Inverter ordem">
+              {sortDirection === "ascending" ? "↑ crescente" : "↓ decrescente"}
+            </button>
+          )}
+        </MobileSort>
+      )}
 
       {showSimulator && prices.length > 0 && (
         <PriceSimulator

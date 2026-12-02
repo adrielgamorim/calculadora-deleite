@@ -43,7 +43,7 @@ export function Bundles() {
     setPageSize,
     canGoNext,
     canGoPrevious,
-  } = usePagination(data, { initialPageSize: 10 });
+  } = usePagination(data, { initialPageSize: 10, storageKey: "bundles.pageSize", resetKey: searchTerm });
   const confirmDelete = useModal();
   const formModal = useModal();
   const toast = useToastContext();

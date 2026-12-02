@@ -1,5 +1,7 @@
 import useAuth from "@auth/useAuth";
-import { Outlet } from "react-router-dom";
+import { Suspense } from "react";
+import { Outlet, useLocation } from "react-router-dom";
+import { ErrorBoundary } from "@components/ErrorBoundary";
 import { Button } from "@components/atoms/Button";
 import { Footer } from "@components/Footer";
 import { Navbar } from "@components/Navbar";
@@ -11,6 +13,7 @@ import { useAuthorization } from "@auth/useAuthorization";
 import * as S from "./Layout.styled";
 
 export function Layout() {
+  const location = useLocation();
   const { user, loading, signInWithGoogle, signOut, confirmLogoutModal, handleConfirmLogout } = useAuth();
   const { isAuthorized: userIsAuthorized, isChecking, error: authorizationError } = useAuthorization(user);
 
@@ -25,7 +28,11 @@ export function Layout() {
           <S.LayoutContainer>
             <Navbar />
             <S.MainContent>
-              <Outlet />
+              <ErrorBoundary key={location.pathname}>
+                <Suspense fallback={<Loading />}>
+                  <Outlet />
+                </Suspense>
+              </ErrorBoundary>
             </S.MainContent>
             <Footer />
           </S.LayoutContainer>
